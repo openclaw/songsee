@@ -1,10 +1,15 @@
 # Changelog
 
-## 0.1.4 - Unreleased
+## 0.1.5 - Unreleased
 
-- Build and CI: update golangci-lint to 2.14.0 and the x/tools deadcode checker to 0.51.0.
-- Rendering: reject non-finite loudness and flux values before converting them to pixel coordinates, returning a clear error instead of drawing invalid curves. Thanks @SebTardif.
+## 0.1.4 - 2026-12-05
+
+**Highlights:** Cut HPSS rendering allocations by 80%, reject invalid loudness and flux values safely, and use patched Go, Node.js, and Alpine certificate packages.
+
 - HPSS: reuse median buffers, select nine-point medians without sorting, and tile output writes, reducing allocations for a three-minute all-panel render from 3.18 GB to 639 MB with bit-exact output.
+- Rendering: reject non-finite loudness and flux values before converting them to pixel coordinates, returning a clear error instead of drawing invalid curves. Thanks @SebTardif.
+- Security: use patched Go 1.27.3 and Node.js 26.12.1 toolchains and upgrade Alpine certificate packages in Docker builds. Thanks @joshavant.
+- Build and CI: update golangci-lint to 2.14.0 and the x/tools deadcode checker to 0.51.0.
 
 ## 0.1.3 - 2026-09-24
 
