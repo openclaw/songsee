@@ -286,6 +286,36 @@ func TestSelfSimilarityEmpty(t *testing.T) {
 	}
 }
 
+func TestMelSpectrogramEmptyBandUsesNoiseFloor(t *testing.T) {
+	// With a small FFT window (64) and 40 mel bands at 44100 Hz, the lowest mel
+	// bands collapse onto the same FFT bin (end <= start). They must record the
+	// silence floor powerToDB(0) rather than leaving 0.0 dB (full scale).
+	samples := make([]float64, 512)
+	spec := ComputeSpectrogram(samples, 44100, 64, 32)
+	mel := MelSpectrogram(&spec, 40, 0, 0)
+	floor := powerToDB(0)
+	for f := 0; f < mel.Width; f++ {
+		for m := 0; m < mel.Height; m++ {
+			if got := mel.At(f, m); got > -100 {
+				t.Fatalf("silent mel[%d,%d] = %v dB, want near floor %v dB", f, m, got, floor)
+			}
+		}
+	}
+}
+
+func TestRMSFramesSmallWindowDefaultHop(t *testing.T) {
+	samples := []float64{0.5, -0.5, 0.5, -0.5, 0.5}
+	rms := RMSFrames(samples, 2, 0)
+	if len(rms) != 4 {
+		t.Fatalf("RMSFrames len = %d, want 4", len(rms))
+	}
+	for i, v := range rms {
+		if math.Abs(v-0.5) > 1e-9 {
+			t.Fatalf("rms[%d] = %v, want 0.5", i, v)
+		}
+	}
+}
+
 func testSpectrogram() Spectrogram {
 	samples := make([]float64, 4096)
 	for i := range samples {
