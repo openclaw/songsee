@@ -52,6 +52,7 @@ func MelSpectrogramFromPower(spec *Spectrogram, power []float64, bands int, minF
 			center := points[m+1]
 			end := points[m+2]
 			if end <= start {
+				out.Set(f, m, powerToDB(0))
 				continue
 			}
 			if center <= start {
@@ -309,6 +310,9 @@ func RMSFrames(samples []float64, windowSize, hopSize int) []float64 {
 	}
 	if hopSize <= 0 {
 		hopSize = windowSize / 4
+	}
+	if hopSize <= 0 {
+		hopSize = 1
 	}
 	frames := 1
 	if len(samples) > windowSize {
