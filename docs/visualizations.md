@@ -31,6 +31,8 @@ Perceptual frequency scale. Same STFT, but bins are warped onto the mel scale, w
 
 Good for vocal and tonal content; the structure of speech and melody jumps out compared to a linear spectrogram.
 
+With small FFT windows, mel bands can collapse onto the same frequency bin. Bands with no energy remain at the silence floor instead of appearing as bright stripes.
+
 ```bash
 songsee track.mp3 --viz mel --min-freq 80 --max-freq 8000
 ```

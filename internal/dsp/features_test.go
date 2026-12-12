@@ -261,8 +261,8 @@ func TestMelConversions(t *testing.T) {
 }
 
 func TestPowerConversions(t *testing.T) {
-	if powerToDB(1) == 0 {
-		t.Fatalf("powerToDB expected non-zero")
+	if powerToDB(1) != 0 {
+		t.Fatalf("unit power must be 0 dB")
 	}
 	if dbToPower(0) != 1 {
 		t.Fatalf("dbToPower expected 1")
@@ -283,6 +283,56 @@ func TestSelfSimilarityEmpty(t *testing.T) {
 	ss := SelfSimilarity(m, 0)
 	if ss.Width != 0 || ss.Height != 0 {
 		t.Fatalf("selfsim empty mismatch")
+	}
+}
+
+func TestMelSpectrogramEmptyBandUsesNoiseFloor(t *testing.T) {
+	// With a small FFT window (64) and 40 mel bands at 44100 Hz, the lowest mel
+	// bands collapse onto the same FFT bin (end <= start). They must record the
+	// silence floor powerToDB(0) rather than leaving 0.0 dB (full scale).
+	samples := make([]float64, 512)
+	spec := ComputeSpectrogram(samples, 44100, 64, 32)
+	mel := MelSpectrogram(&spec, 40, 0, 0)
+	floor := powerToDB(0)
+	for f := 0; f < mel.Width; f++ {
+		for m := 0; m < mel.Height; m++ {
+			if got := mel.At(f, m); got != floor {
+				t.Fatalf("silent mel[%d,%d] = %v dB, want floor %v dB", f, m, got, floor)
+			}
+		}
+	}
+}
+
+func TestSubFloorPowerIsSilence(t *testing.T) {
+	for _, power := range []float64{0, 1e-18, 1e-14, 1e-12} {
+		if got := powerToDB(power); got != -120 {
+			t.Errorf("powerToDB(%g) = %v, want -120", power, got)
+		}
+	}
+}
+
+func TestSilentMFCC(t *testing.T) {
+	spec := ComputeSpectrogram(make([]float64, 512), 44100, 64, 32)
+	mfcc := MFCC(&spec, 40, 13, 0, 0)
+	for f := 0; f < mfcc.Width; f++ {
+		for k := 1; k < mfcc.Height; k++ {
+			if got := mfcc.At(f, k); math.Abs(got) > 1e-9 {
+				t.Fatalf("silent mfcc[%d,%d] = %g, want zero", f, k, got)
+			}
+		}
+	}
+}
+
+func TestRMSFramesSmallWindowDefaultHop(t *testing.T) {
+	samples := []float64{0.5, -0.5, 0.5, -0.5, 0.5}
+	rms := RMSFrames(samples, 2, 0)
+	if len(rms) != 4 {
+		t.Fatalf("RMSFrames len = %d, want 4", len(rms))
+	}
+	for i, v := range rms {
+		if math.Abs(v-0.5) > 1e-9 {
+			t.Fatalf("rms[%d] = %v, want 0.5", i, v)
+		}
 	}
 }
 

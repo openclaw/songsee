@@ -52,5 +52,6 @@ func dbToPower(db float64) float64 {
 }
 
 func powerToDB(power float64) float64 {
-	return 10 * math.Log10(power+1e-12)
+	// A fixed floor keeps sub-floor roundoff from becoming auto-contrast stripes.
+	return 10 * math.Log10(math.Max(power, 1e-12))
 }
