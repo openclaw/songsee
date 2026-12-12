@@ -2,6 +2,9 @@
 
 ## 0.1.5 - Unreleased
 
+- DSP: render collapsed mel bands and sub-floor power at a consistent silence floor, avoid spurious silent MFCC coefficients, and prevent zero-hop panics for small RMS windows. Thanks @vefose (#30).
+- Dependencies: update Kong to 1.17.0 and use the Go 1.27.5 toolchain while preserving Go 1.25 compatibility.
+
 ## 0.1.4 - 2026-12-05
 
 **Highlights:** Cut HPSS rendering allocations by 80%, reject invalid loudness and flux values safely, and use patched Go, Node.js, and Alpine certificate packages.

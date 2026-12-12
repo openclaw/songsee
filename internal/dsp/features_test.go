@@ -261,8 +261,8 @@ func TestMelConversions(t *testing.T) {
 }
 
 func TestPowerConversions(t *testing.T) {
-	if powerToDB(1) == 0 {
-		t.Fatalf("powerToDB expected non-zero")
+	if powerToDB(1) != 0 {
+		t.Fatalf("unit power must be 0 dB")
 	}
 	if dbToPower(0) != 1 {
 		t.Fatalf("dbToPower expected 1")
@@ -296,8 +296,28 @@ func TestMelSpectrogramEmptyBandUsesNoiseFloor(t *testing.T) {
 	floor := powerToDB(0)
 	for f := 0; f < mel.Width; f++ {
 		for m := 0; m < mel.Height; m++ {
-			if got := mel.At(f, m); got > -100 {
-				t.Fatalf("silent mel[%d,%d] = %v dB, want near floor %v dB", f, m, got, floor)
+			if got := mel.At(f, m); got != floor {
+				t.Fatalf("silent mel[%d,%d] = %v dB, want floor %v dB", f, m, got, floor)
+			}
+		}
+	}
+}
+
+func TestSubFloorPowerIsSilence(t *testing.T) {
+	for _, power := range []float64{0, 1e-18, 1e-14, 1e-12} {
+		if got := powerToDB(power); got != -120 {
+			t.Errorf("powerToDB(%g) = %v, want -120", power, got)
+		}
+	}
+}
+
+func TestSilentMFCC(t *testing.T) {
+	spec := ComputeSpectrogram(make([]float64, 512), 44100, 64, 32)
+	mfcc := MFCC(&spec, 40, 13, 0, 0)
+	for f := 0; f < mfcc.Width; f++ {
+		for k := 1; k < mfcc.Height; k++ {
+			if got := mfcc.At(f, k); math.Abs(got) > 1e-9 {
+				t.Fatalf("silent mfcc[%d,%d] = %g, want zero", f, k, got)
 			}
 		}
 	}
