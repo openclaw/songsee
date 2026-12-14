@@ -69,6 +69,19 @@ func TestRenderSpectrogramErrors(t *testing.T) {
 	if _, err := Spectrogram(&spec, Options{Width: 1, Height: 1}); err == nil {
 		t.Fatalf("expected palette error")
 	}
+	palette := func(float64) color.RGBA { return color.RGBA{A: 255} }
+	for _, opts := range []Options{
+		{Width: 2, Height: 2, Palette: palette, MinFreq: math.NaN()},
+		{Width: 2, Height: 2, Palette: palette, MaxFreq: math.NaN()},
+		{Width: 2, Height: 2, Palette: palette, MinFreq: math.Inf(1)},
+		{Width: 2, Height: 2, Palette: palette, MaxFreq: math.Inf(1)},
+		{Width: 2, Height: 2, Palette: palette, MinFreq: -10},
+		{Width: 2, Height: 2, Palette: palette, MaxFreq: -10},
+	} {
+		if _, err := Spectrogram(&spec, opts); err == nil {
+			t.Fatalf("Spectrogram(%+v) succeeded, want frequency error", opts)
+		}
+	}
 }
 
 func TestRenderSpectrogramClampAndRange(t *testing.T) {

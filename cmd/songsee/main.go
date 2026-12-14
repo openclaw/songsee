@@ -109,8 +109,14 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 2
 	}
 
+	if math.IsNaN(cfg.MinFreq) || math.IsInf(cfg.MinFreq, 0) || math.IsNaN(cfg.MaxFreq) || math.IsInf(cfg.MaxFreq, 0) || cfg.MinFreq < 0 || cfg.MaxFreq < 0 {
+		return dieUsage(stderr, ctx, "--min-freq and --max-freq must be finite and >= 0")
+	}
 	if cfg.MaxFreq > 0 && cfg.MaxFreq <= cfg.MinFreq {
 		return dieUsage(stderr, ctx, "--max-freq must be > --min-freq")
+	}
+	if cfg.SampleRate <= 0 {
+		return dieUsage(stderr, ctx, "--sample-rate must be > 0")
 	}
 	if cfg.Width <= 0 || cfg.Height <= 0 {
 		return dieUsage(stderr, ctx, "--width and --height must be > 0")

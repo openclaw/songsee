@@ -33,6 +33,9 @@ func Spectrogram(spec *dsp.Spectrogram, opts Options) (*image.RGBA, error) {
 	if opts.Palette == nil {
 		return nil, fmt.Errorf("palette required")
 	}
+	if math.IsNaN(opts.MinFreq) || math.IsInf(opts.MinFreq, 0) || math.IsNaN(opts.MaxFreq) || math.IsInf(opts.MaxFreq, 0) || opts.MinFreq < 0 || opts.MaxFreq < 0 {
+		return nil, fmt.Errorf("invalid frequency range")
+	}
 
 	minDB := spec.Min
 	maxDB := spec.Max
@@ -46,11 +49,13 @@ func Spectrogram(spec *dsp.Spectrogram, opts Options) (*image.RGBA, error) {
 
 	minBin := 0
 	maxBin := spec.Bins - 1
-	if opts.MinFreq > 0 {
-		minBin = int(opts.MinFreq / spec.BinHz)
-	}
-	if opts.MaxFreq > 0 {
-		maxBin = int(opts.MaxFreq / spec.BinHz)
+	if spec.BinHz > 0 {
+		if opts.MinFreq > 0 {
+			minBin = int(opts.MinFreq / spec.BinHz)
+		}
+		if opts.MaxFreq > 0 {
+			maxBin = int(opts.MaxFreq / spec.BinHz)
+		}
 	}
 	if minBin < 0 {
 		minBin = 0
