@@ -112,6 +112,53 @@ func TestRenderSpectrogramClampAndRange(t *testing.T) {
 	}
 }
 
+func TestRenderSpectrogramZeroBinHzKeepsFullRange(t *testing.T) {
+	spec := dsp.Spectrogram{
+		Frames: 1,
+		Bins:   4,
+		Values: []float64{0, 1, 2, 3},
+		Min:    0,
+		Max:    3,
+		BinHz:  0,
+	}
+	palette := func(v float64) color.RGBA { return color.RGBA{R: uint8(math.Round(255 * v)), A: 255} }
+	full, err := Spectrogram(&spec, Options{
+		Width:   1,
+		Height:  4,
+		Palette: palette,
+	})
+	if err != nil {
+		t.Fatalf("baseline Spectrogram: %v", err)
+	}
+	for _, tc := range []struct {
+		name    string
+		minFreq float64
+		maxFreq float64
+	}{
+		{name: "min_only", minFreq: 200},
+		{name: "max_only", maxFreq: 400},
+		{name: "min_and_max", minFreq: 200, maxFreq: 400},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			img, err := Spectrogram(&spec, Options{
+				Width:   1,
+				Height:  4,
+				MinFreq: tc.minFreq,
+				MaxFreq: tc.maxFreq,
+				Palette: palette,
+			})
+			if err != nil {
+				t.Fatalf("Spectrogram: %v", err)
+			}
+			for y := 0; y < 4; y++ {
+				if got, want := img.RGBAAt(0, y), full.RGBAAt(0, y); got != want {
+					t.Fatalf("y=%d: got %v, want %v", y, got, want)
+				}
+			}
+		})
+	}
+}
+
 func TestGradientEndpoints(t *testing.T) {
 	p := gradient([]stop{{0, rgb(0, 0, 0)}, {1, rgb(255, 0, 0)}})
 	if c := p(0); c.R != 0 || c.G != 0 || c.B != 0 {

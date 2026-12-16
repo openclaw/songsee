@@ -115,9 +115,6 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if cfg.MaxFreq > 0 && cfg.MaxFreq <= cfg.MinFreq {
 		return dieUsage(stderr, ctx, "--max-freq must be > --min-freq")
 	}
-	if cfg.SampleRate <= 0 {
-		return dieUsage(stderr, ctx, "--sample-rate must be > 0")
-	}
 	if cfg.Width <= 0 || cfg.Height <= 0 {
 		return dieUsage(stderr, ctx, "--width and --height must be > 0")
 	}

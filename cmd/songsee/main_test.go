@@ -1060,7 +1060,7 @@ func TestRunDefaultOutputMixedCaseExtension(t *testing.T) {
 	}
 }
 
-func TestRunRejectsInvalidFreqAndSampleRateBeforeDecode(t *testing.T) {
+func TestRunRejectsInvalidFreqBeforeDecode(t *testing.T) {
 	for _, flag := range []string{"--min-freq", "--max-freq"} {
 		for _, value := range []string{"NaN", "+Inf", "-Inf", "-10"} {
 			t.Run(flag+"="+value, func(t *testing.T) {
@@ -1071,14 +1071,5 @@ func TestRunRejectsInvalidFreqAndSampleRateBeforeDecode(t *testing.T) {
 				}
 			})
 		}
-	}
-	for _, value := range []string{"0", "-44100"} {
-		t.Run("--sample-rate="+value, func(t *testing.T) {
-			stdout, stderr := &bytes.Buffer{}, &bytes.Buffer{}
-			exit := run([]string{"--sample-rate=" + value, "missing.wav"}, bytes.NewReader(nil), stdout, stderr)
-			if exit != 2 || !strings.Contains(stderr.String(), "--sample-rate") {
-				t.Fatalf("expected usage error for invalid sample rate, got %d: %s", exit, stderr.String())
-			}
-		})
 	}
 }
