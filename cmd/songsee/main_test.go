@@ -1059,3 +1059,17 @@ func TestRunDefaultOutputMixedCaseExtension(t *testing.T) {
 		})
 	}
 }
+
+func TestRunRejectsInvalidFreqBeforeDecode(t *testing.T) {
+	for _, flag := range []string{"--min-freq", "--max-freq"} {
+		for _, value := range []string{"NaN", "+Inf", "-Inf", "-10"} {
+			t.Run(flag+"="+value, func(t *testing.T) {
+				stdout, stderr := &bytes.Buffer{}, &bytes.Buffer{}
+				exit := run([]string{flag + "=" + value, "missing.wav"}, bytes.NewReader(nil), stdout, stderr)
+				if exit != 2 || !strings.Contains(stderr.String(), "finite") {
+					t.Fatalf("expected usage error for invalid frequency, got %d: %s", exit, stderr.String())
+				}
+			})
+		}
+	}
+}

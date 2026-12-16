@@ -69,6 +69,19 @@ func TestRenderSpectrogramErrors(t *testing.T) {
 	if _, err := Spectrogram(&spec, Options{Width: 1, Height: 1}); err == nil {
 		t.Fatalf("expected palette error")
 	}
+	palette := func(float64) color.RGBA { return color.RGBA{A: 255} }
+	for _, opts := range []Options{
+		{Width: 2, Height: 2, Palette: palette, MinFreq: math.NaN()},
+		{Width: 2, Height: 2, Palette: palette, MaxFreq: math.NaN()},
+		{Width: 2, Height: 2, Palette: palette, MinFreq: math.Inf(1)},
+		{Width: 2, Height: 2, Palette: palette, MaxFreq: math.Inf(1)},
+		{Width: 2, Height: 2, Palette: palette, MinFreq: -10},
+		{Width: 2, Height: 2, Palette: palette, MaxFreq: -10},
+	} {
+		if _, err := Spectrogram(&spec, opts); err == nil {
+			t.Fatalf("Spectrogram(%+v) succeeded, want frequency error", opts)
+		}
+	}
 }
 
 func TestRenderSpectrogramClampAndRange(t *testing.T) {
@@ -96,6 +109,53 @@ func TestRenderSpectrogramClampAndRange(t *testing.T) {
 	}
 	if img.Bounds().Dx() != 3 || img.Bounds().Dy() != 2 {
 		t.Fatalf("unexpected bounds")
+	}
+}
+
+func TestRenderSpectrogramZeroBinHzKeepsFullRange(t *testing.T) {
+	spec := dsp.Spectrogram{
+		Frames: 1,
+		Bins:   4,
+		Values: []float64{0, 1, 2, 3},
+		Min:    0,
+		Max:    3,
+		BinHz:  0,
+	}
+	palette := func(v float64) color.RGBA { return color.RGBA{R: uint8(math.Round(255 * v)), A: 255} }
+	full, err := Spectrogram(&spec, Options{
+		Width:   1,
+		Height:  4,
+		Palette: palette,
+	})
+	if err != nil {
+		t.Fatalf("baseline Spectrogram: %v", err)
+	}
+	for _, tc := range []struct {
+		name    string
+		minFreq float64
+		maxFreq float64
+	}{
+		{name: "min_only", minFreq: 200},
+		{name: "max_only", maxFreq: 400},
+		{name: "min_and_max", minFreq: 200, maxFreq: 400},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			img, err := Spectrogram(&spec, Options{
+				Width:   1,
+				Height:  4,
+				MinFreq: tc.minFreq,
+				MaxFreq: tc.maxFreq,
+				Palette: palette,
+			})
+			if err != nil {
+				t.Fatalf("Spectrogram: %v", err)
+			}
+			for y := 0; y < 4; y++ {
+				if got, want := img.RGBAAt(0, y), full.RGBAAt(0, y); got != want {
+					t.Fatalf("y=%d: got %v, want %v", y, got, want)
+				}
+			}
+		})
 	}
 }
 
