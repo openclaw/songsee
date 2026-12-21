@@ -33,7 +33,7 @@ See [Decoding](decoding.md) for input formats, sample rate, ffmpeg lookup, and s
 - Window: **Hann**, applied per frame.
 - Window size: `--window` samples (default `2048`, must be a power of two).
 - Hop size: `--hop` samples (default `512`).
-- Frame count: `1 + (len(samples) - window + hop - 1) / hop`.
+- Frame count is one for inputs shorter than the window. Longer inputs use `1 + ceil((len(samples) - window) / hop)`.
 - Bin count: `window / 2 + 1`.
 - Bin spacing: `sampleRate / window` Hz per bin.
 
@@ -53,13 +53,13 @@ Magnitude is converted to decibels with `20·log10(mag + 1e-9)` for the base spe
 | `tempogram` | onset autocorrelation | 30–240 BPM (211 rows), up to 256 time columns; eight-second windows at the original onset frame rate |
 | `flux` | frame-to-frame STFT delta | clamped to 95th percentile |
 
-The percentile sampling reservoir is capped at 20 000 values per panel for speed; this is dense enough that boundaries are stable across runs.
+Each panel samples up to 20,000 evenly spaced values for the percentile calculation.
 
 ## Rendering
 
 - Each panel maps `(time × bin)` cells onto pixels at the panel's width × height.
 - Values are normalized into `[0, 1]` against the per-panel min/max (after the percentile clamp), then passed through the chosen palette.
-- Heatmap panels (mel, chroma, mfcc, selfsim, hpss halves, tempogram) render with `flipVert` so low frequencies are at the bottom.
+- Heatmaps put the first row at the bottom, except for self-similarity, where both axes start at the top left.
 - Multiple panels compose into a `ceil(sqrt(n))`-column grid with an 8 px gap (see [Rendering](rendering.md)).
 - Encoder: PNG (lossless) or JPEG (quality 95).
 

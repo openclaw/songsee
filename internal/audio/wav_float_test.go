@@ -3,64 +3,26 @@ package audio
 import (
 	"bytes"
 	"encoding/binary"
+	"math"
+	"slices"
 	"testing"
 )
 
-func TestDecodeWAVFloat32(t *testing.T) {
-	buf := &bytes.Buffer{}
-	buf.WriteString("RIFF")
-	writeU32(buf, 4+(8+16)+(8+8))
-	buf.WriteString("WAVE")
-
-	buf.WriteString("fmt ")
-	writeU32(buf, 16)
-	writeU16(buf, 3)
-	writeU16(buf, 1)
-	writeU32(buf, 44100)
-	writeU32(buf, 44100*4)
-	writeU16(buf, 4)
-	writeU16(buf, 32)
-
-	buf.WriteString("data")
-	writeU32(buf, 8)
-	_ = binary.Write(buf, binary.LittleEndian, float32(0.5))
-	_ = binary.Write(buf, binary.LittleEndian, float32(-0.25))
-
-	pcm, err := DecodeBytes(buf.Bytes(), Options{})
-	if err != nil {
-		t.Fatalf("DecodeBytes: %v", err)
-	}
-	if len(pcm.Samples) != 2 {
-		t.Fatalf("samples = %d", len(pcm.Samples))
-	}
-}
-
-func TestDecodeWAVFloat64(t *testing.T) {
-	buf := &bytes.Buffer{}
-	buf.WriteString("RIFF")
-	writeU32(buf, 4+(8+16)+(8+16))
-	buf.WriteString("WAVE")
-
-	buf.WriteString("fmt ")
-	writeU32(buf, 16)
-	writeU16(buf, 3)
-	writeU16(buf, 1)
-	writeU32(buf, 44100)
-	writeU32(buf, 44100*8)
-	writeU16(buf, 8)
-	writeU16(buf, 64)
-
-	buf.WriteString("data")
-	writeU32(buf, 16)
-	_ = binary.Write(buf, binary.LittleEndian, float64(0.5))
-	_ = binary.Write(buf, binary.LittleEndian, float64(-0.25))
-
-	pcm, err := DecodeBytes(buf.Bytes(), Options{})
-	if err != nil {
-		t.Fatalf("DecodeBytes: %v", err)
-	}
-	if len(pcm.Samples) != 2 {
-		t.Fatalf("samples = %d", len(pcm.Samples))
+func TestDecodeWAVFloat(t *testing.T) {
+	for _, bits := range []int{32, 64} {
+		var data bytes.Buffer
+		want := []float64{0.5, -0.25}
+		for _, v := range want {
+			if bits == 32 {
+				writeU32(&data, math.Float32bits(float32(v)))
+			} else {
+				_ = binary.Write(&data, binary.LittleEndian, v)
+			}
+		}
+		pcm, err := DecodeBytes(makeWAVCustom(3, bits, data.Bytes(), 44100), Options{})
+		if err != nil || !slices.Equal(pcm.Samples, want) {
+			t.Fatalf("float%d: got %v, %v, want %v", bits, pcm.Samples, err, want)
+		}
 	}
 }
 

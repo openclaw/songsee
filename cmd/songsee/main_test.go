@@ -207,123 +207,20 @@ func TestRunHelp(t *testing.T) {
 	}
 }
 
-func TestRunInvalidWindow(t *testing.T) {
-	stdout := &bytes.Buffer{}
-	stderr := &bytes.Buffer{}
-	exit := run([]string{"--window", "1000", "-"}, bytes.NewReader(nil), stdout, stderr)
-	if exit != 2 {
-		t.Fatalf("expected usage exit, got %d", exit)
-	}
-	if stderr.String() == "" {
-		t.Fatalf("expected stderr usage")
-	}
-}
-
-func TestRunUnknownFlag(t *testing.T) {
-	stdout := &bytes.Buffer{}
-	stderr := &bytes.Buffer{}
-	exit := run([]string{"--nope"}, bytes.NewReader(nil), stdout, stderr)
-	if exit != 2 {
-		t.Fatalf("expected usage exit, got %d", exit)
-	}
-	if stderr.String() == "" {
-		t.Fatalf("expected stderr output")
-	}
-}
-
-func TestRunBadFormat(t *testing.T) {
-	stdout := &bytes.Buffer{}
-	stderr := &bytes.Buffer{}
-	exit := run([]string{"--format", "gif", "-"}, bytes.NewReader(nil), stdout, stderr)
-	if exit != 2 {
-		t.Fatalf("expected usage exit, got %d", exit)
-	}
-}
-
-func TestRunBadFreqRange(t *testing.T) {
-	stdout := &bytes.Buffer{}
-	stderr := &bytes.Buffer{}
-	exit := run([]string{"--min-freq", "100", "--max-freq", "50", "-"}, bytes.NewReader(nil), stdout, stderr)
-	if exit != 2 {
-		t.Fatalf("expected usage exit, got %d", exit)
-	}
-}
-
-func TestRunUnknownStyle(t *testing.T) {
-	stdout := &bytes.Buffer{}
-	stderr := &bytes.Buffer{}
-	exit := run([]string{"--style", "nope", "-"}, bytes.NewReader(makeWAV([]int16{0, 1}, 44100, 1)), stdout, stderr)
-	if exit != 2 {
-		t.Fatalf("expected usage exit, got %d", exit)
-	}
-}
-
-func TestRunUnknownStyleBeforeDecode(t *testing.T) {
-	stdout := &bytes.Buffer{}
-	stderr := &bytes.Buffer{}
-	exit := run([]string{"--style", "nope", "missing.wav"}, bytes.NewReader(nil), stdout, stderr)
-	if exit != 2 {
-		t.Fatalf("expected usage exit before decode, got %d stderr=%s", exit, stderr.String())
-	}
-	if bytes.Contains(stderr.Bytes(), []byte("no such file")) {
-		t.Fatalf("decoded input before rejecting style: %s", stderr.String())
-	}
-}
-
-func TestRunUnknownViz(t *testing.T) {
-	stdout := &bytes.Buffer{}
-	stderr := &bytes.Buffer{}
-	exit := run([]string{"--viz", "nope", "-"}, bytes.NewReader(makeWAV([]int16{0, 1}, 44100, 1)), stdout, stderr)
-	if exit != 2 {
-		t.Fatalf("expected usage exit, got %d", exit)
-	}
-}
-
-func TestRunUnknownVizBeforeDecode(t *testing.T) {
-	stdout := &bytes.Buffer{}
-	stderr := &bytes.Buffer{}
-	exit := run([]string{"--viz", "nope", "missing.wav"}, bytes.NewReader(nil), stdout, stderr)
-	if exit != 2 {
-		t.Fatalf("expected usage exit before decode, got %d stderr=%s", exit, stderr.String())
-	}
-	if bytes.Contains(stderr.Bytes(), []byte("no such file")) {
-		t.Fatalf("decoded input before rejecting viz: %s", stderr.String())
-	}
-}
-
-func TestRunBadSize(t *testing.T) {
-	stdout := &bytes.Buffer{}
-	stderr := &bytes.Buffer{}
-	exit := run([]string{"--width", "0", "-"}, bytes.NewReader(nil), stdout, stderr)
-	if exit != 2 {
-		t.Fatalf("expected usage exit, got %d", exit)
-	}
-}
-
-func TestRunBadWindowZero(t *testing.T) {
-	stdout := &bytes.Buffer{}
-	stderr := &bytes.Buffer{}
-	exit := run([]string{"--window", "0", "-"}, bytes.NewReader(nil), stdout, stderr)
-	if exit != 2 {
-		t.Fatalf("expected usage exit, got %d", exit)
-	}
-}
-
-func TestRunBadHopZero(t *testing.T) {
-	stdout := &bytes.Buffer{}
-	stderr := &bytes.Buffer{}
-	exit := run([]string{"--hop", "0", "-"}, bytes.NewReader(nil), stdout, stderr)
-	if exit != 2 {
-		t.Fatalf("expected usage exit, got %d", exit)
-	}
-}
-
-func TestRunNegativeStart(t *testing.T) {
-	stdout := &bytes.Buffer{}
-	stderr := &bytes.Buffer{}
-	exit := run([]string{"--start=-1", "-"}, bytes.NewReader(nil), stdout, stderr)
-	if exit != 2 {
-		t.Fatalf("expected usage exit, got %d", exit)
+func TestRunUsageErrors(t *testing.T) {
+	for _, args := range [][]string{
+		{"--nope"}, {"--window", "1000"}, {"--format", "gif"},
+		{"--min-freq", "100", "--max-freq", "50"},
+		{"--style", "nope"}, {"--viz", "nope"},
+		{"--width", "0"}, {"--height", "0"}, {"--window", "0"}, {"--hop", "0"},
+	} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			exit := run(append(args, "missing.wav"), nil, &stdout, &stderr)
+			if exit != 2 || stdout.Len() != 0 || stderr.Len() == 0 || strings.Contains(stderr.String(), "no such file") {
+				t.Fatalf("want usage error before decode, got exit %d, stdout %q, stderr %q", exit, stdout.String(), stderr.String())
+			}
+		})
 	}
 }
 
@@ -501,56 +398,44 @@ func TestRunFormatJPEGStdout(t *testing.T) {
 	}
 }
 
-func TestRunOutputDefaultFromStdin(t *testing.T) {
-	tmp := t.TempDir()
-	cwd, err := os.Getwd()
-	if err != nil {
-		t.Fatalf("Getwd: %v", err)
-	}
-	if err := os.Chdir(tmp); err != nil {
-		t.Fatalf("Chdir: %v", err)
-	}
-	t.Cleanup(func() { _ = os.Chdir(cwd) })
-
+func TestRunOutputNamesAndFormats(t *testing.T) {
 	wav := makeWAV([]int16{0, 1, -1, 0}, 44100, 1)
-	stdout := &bytes.Buffer{}
-	stderr := &bytes.Buffer{}
-	exit := run([]string{"-"}, bytes.NewReader(wav), stdout, stderr)
-	if exit != 0 {
-		t.Fatalf("exit %d stderr=%s", exit, stderr.String())
-	}
-	if _, err := os.Stat(filepath.Join(tmp, "songsee.jpg")); err != nil {
-		t.Fatalf("expected default output: %v", err)
-	}
-}
-
-func TestRunOutputAppendExtension(t *testing.T) {
-	wav := makeWAV([]int16{0, 1, -1, 0}, 44100, 1)
-	outDir := t.TempDir()
-	outPath := filepath.Join(outDir, "spectro")
-	stdout := &bytes.Buffer{}
-	stderr := &bytes.Buffer{}
-	exit := run([]string{"--output", outPath, "-"}, bytes.NewReader(wav), stdout, stderr)
-	if exit != 0 {
-		t.Fatalf("exit %d stderr=%s", exit, stderr.String())
-	}
-	if _, err := os.Stat(outPath + ".jpg"); err != nil {
-		t.Fatalf("expected appended output: %v", err)
-	}
-}
-
-func TestRunOutputNoExtWithFormatFlag(t *testing.T) {
-	wav := makeWAV([]int16{0, 1, -1, 0}, 44100, 1)
-	outDir := t.TempDir()
-	outPath := filepath.Join(outDir, "spectro")
-	stdout := &bytes.Buffer{}
-	stderr := &bytes.Buffer{}
-	exit := run([]string{"--format", "png", "--output", outPath, "-"}, bytes.NewReader(wav), stdout, stderr)
-	if exit != 0 {
-		t.Fatalf("exit %d stderr=%s", exit, stderr.String())
-	}
-	if _, err := os.Stat(outPath); err != nil {
-		t.Fatalf("expected output without extension: %v", err)
+	for _, tc := range []struct {
+		input         string
+		args          []string
+		want, encoder string
+	}{
+		{"-", nil, "songsee.jpg", "jpeg"},
+		{"-", []string{"--format", "png"}, "songsee.png", "png"},
+		{"-", []string{"-o", "spectro"}, "spectro.jpg", "jpeg"},
+		{"-", []string{"-o", "spectro", "--format", "png"}, "spectro", "png"},
+		{"input.wav", []string{"--format", "png"}, "input.png", "png"},
+		{"input.wav", []string{"-o", "out.png", "--format=jpg"}, "out.png", "png"},
+		{"input.wav", []string{"-o", "out.jpg", "--format=png"}, "out.jpg", "jpeg"},
+		{"input.wav", []string{"-o", "out"}, "out.jpg", "jpeg"},
+		{"input.wav", []string{"-o", "out", "--format=png"}, "out", "png"},
+		{"input.wav", []string{"-o", "out", "--format", "jpeg"}, "out", "jpeg"},
+	} {
+		t.Run(tc.input+" "+strings.Join(tc.args, " "), func(t *testing.T) {
+			t.Chdir(t.TempDir())
+			if tc.input != "-" {
+				if err := os.WriteFile(tc.input, wav, 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			var stdout, stderr bytes.Buffer
+			args := append([]string{tc.input, "--width=16", "--height=16"}, tc.args...)
+			if exit := run(args, bytes.NewReader(wav), &stdout, &stderr); exit != 0 || stdout.String() != tc.want+"\n" {
+				t.Fatalf("exit %d, stdout %q, stderr %q", exit, stdout.String(), stderr.String())
+			}
+			data, err := os.ReadFile(tc.want)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, format, err := image.Decode(bytes.NewReader(data)); err != nil || format != tc.encoder {
+				t.Fatalf("expected %s, got %q, %v", tc.encoder, format, err)
+			}
+		})
 	}
 }
 
@@ -576,15 +461,7 @@ func TestRunOutputStdout(t *testing.T) {
 
 func TestRunOutputStdoutDefaultFormat(t *testing.T) {
 	tmp := t.TempDir()
-	cwd, err := os.Getwd()
-	if err != nil {
-		t.Fatalf("Getwd: %v", err)
-	}
-	if err := os.Chdir(tmp); err != nil {
-		t.Fatalf("Chdir: %v", err)
-	}
-	t.Cleanup(func() { _ = os.Chdir(cwd) })
-
+	t.Chdir(tmp)
 	wav := makeWAV([]int16{0, 1000, -1000, 0}, 44100, 1)
 	stdout := &bytes.Buffer{}
 	stderr := &bytes.Buffer{}
@@ -597,78 +474,6 @@ func TestRunOutputStdoutDefaultFormat(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(tmp, "-.jpg")); err == nil {
 		t.Fatalf("unexpected file created")
-	}
-}
-
-func TestRunOutputAuto(t *testing.T) {
-	dir := t.TempDir()
-	input := filepath.Join(dir, "input.wav")
-	if err := os.WriteFile(input, makeWAV([]int16{0, 1, -1, 0}, 44100, 1), 0o644); err != nil {
-		t.Fatalf("write input: %v", err)
-	}
-	stdout := &bytes.Buffer{}
-	stderr := &bytes.Buffer{}
-	exit := run([]string{"--format", "png", input}, bytes.NewReader(nil), stdout, stderr)
-	if exit != 0 {
-		t.Fatalf("exit %d stderr=%s", exit, stderr.String())
-	}
-	outPath := filepath.Join(dir, "input.png")
-	if _, err := os.Stat(outPath); err != nil {
-		t.Fatalf("missing output: %v", err)
-	}
-}
-
-func TestRunOutputExtOverride(t *testing.T) {
-	dir := t.TempDir()
-	input := filepath.Join(dir, "input.wav")
-	if err := os.WriteFile(input, makeWAV([]int16{0, 1, -1, 0}, 44100, 1), 0o644); err != nil {
-		t.Fatalf("write input: %v", err)
-	}
-	output := filepath.Join(dir, "out.png")
-	stdout := &bytes.Buffer{}
-	stderr := &bytes.Buffer{}
-	exit := run([]string{"--output", output, input}, bytes.NewReader(nil), stdout, stderr)
-	if exit != 0 {
-		t.Fatalf("exit %d stderr=%s", exit, stderr.String())
-	}
-	if _, err := os.Stat(output); err != nil {
-		t.Fatalf("missing output: %v", err)
-	}
-}
-
-func TestRunOutputAppendDefault(t *testing.T) {
-	dir := t.TempDir()
-	input := filepath.Join(dir, "input.wav")
-	if err := os.WriteFile(input, makeWAV([]int16{0, 1, -1, 0}, 44100, 1), 0o644); err != nil {
-		t.Fatalf("write input: %v", err)
-	}
-	output := filepath.Join(dir, "out")
-	stdout := &bytes.Buffer{}
-	stderr := &bytes.Buffer{}
-	exit := run([]string{"--output", output, input}, bytes.NewReader(nil), stdout, stderr)
-	if exit != 0 {
-		t.Fatalf("exit %d stderr=%s", exit, stderr.String())
-	}
-	if _, err := os.Stat(output + ".jpg"); err != nil {
-		t.Fatalf("missing output: %v", err)
-	}
-}
-
-func TestRunOutputJpgExt(t *testing.T) {
-	dir := t.TempDir()
-	input := filepath.Join(dir, "input.wav")
-	if err := os.WriteFile(input, makeWAV([]int16{0, 1, -1, 0}, 44100, 1), 0o644); err != nil {
-		t.Fatalf("write input: %v", err)
-	}
-	output := filepath.Join(dir, "out.jpg")
-	stdout := &bytes.Buffer{}
-	stderr := &bytes.Buffer{}
-	exit := run([]string{"--output", output, input}, bytes.NewReader(nil), stdout, stderr)
-	if exit != 0 {
-		t.Fatalf("exit %d stderr=%s", exit, stderr.String())
-	}
-	if _, err := os.Stat(output); err != nil {
-		t.Fatalf("missing output: %v", err)
 	}
 }
 
@@ -727,24 +532,6 @@ func TestRunWriteImageError(t *testing.T) {
 	}
 }
 
-func TestRunFormatFlagKeepsOutput(t *testing.T) {
-	dir := t.TempDir()
-	input := filepath.Join(dir, "input.wav")
-	if err := os.WriteFile(input, makeWAV([]int16{0, 1, -1, 0}, 44100, 1), 0o644); err != nil {
-		t.Fatalf("write input: %v", err)
-	}
-	output := filepath.Join(dir, "customout")
-	stdout := &bytes.Buffer{}
-	stderr := &bytes.Buffer{}
-	exit := run([]string{"--format", "png", "--output", output, input}, bytes.NewReader(nil), stdout, stderr)
-	if exit != 0 {
-		t.Fatalf("exit %d stderr=%s", exit, stderr.String())
-	}
-	if _, err := os.Stat(output); err != nil {
-		t.Fatalf("missing output: %v", err)
-	}
-}
-
 func TestRunQuiet(t *testing.T) {
 	dir := t.TempDir()
 	input := filepath.Join(dir, "input.wav")
@@ -786,46 +573,6 @@ func TestDieUsageNoContext(t *testing.T) {
 type errSentinel struct{}
 
 func (errSentinel) Error() string { return "boom" }
-
-func TestRunInputDashDefaultOutput(t *testing.T) {
-	tmp := t.TempDir()
-	cwd, err := os.Getwd()
-	if err != nil {
-		t.Fatalf("Getwd: %v", err)
-	}
-	if err := os.Chdir(tmp); err != nil {
-		t.Fatalf("Chdir: %v", err)
-	}
-	t.Cleanup(func() { _ = os.Chdir(cwd) })
-
-	stdout := &bytes.Buffer{}
-	stderr := &bytes.Buffer{}
-	exit := run([]string{"--format", "png", "-"}, bytes.NewReader(makeWAV([]int16{0, 1, -1}, 44100, 1)), stdout, stderr)
-	if exit != 0 {
-		t.Fatalf("exit %d stderr=%s", exit, stderr.String())
-	}
-	if _, err := os.Stat(filepath.Join(tmp, "songsee.png")); err != nil {
-		t.Fatalf("missing output: %v", err)
-	}
-}
-
-func TestRunFormatJPEG(t *testing.T) {
-	dir := t.TempDir()
-	input := filepath.Join(dir, "input.wav")
-	if err := os.WriteFile(input, makeWAV([]int16{0, 1, -1, 0}, 44100, 1), 0o644); err != nil {
-		t.Fatalf("write input: %v", err)
-	}
-	output := filepath.Join(dir, "out")
-	stdout := &bytes.Buffer{}
-	stderr := &bytes.Buffer{}
-	exit := run([]string{"--format", "jpeg", "--output", output, input}, bytes.NewReader(nil), stdout, stderr)
-	if exit != 0 {
-		t.Fatalf("exit %d stderr=%s", exit, stderr.String())
-	}
-	if _, err := os.Stat(output); err != nil {
-		t.Fatalf("missing output: %v", err)
-	}
-}
 
 func TestWriteImageUnknownFormat(t *testing.T) {
 	buf := &bytes.Buffer{}

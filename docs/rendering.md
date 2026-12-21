@@ -52,7 +52,7 @@ When `--viz` selects more than one mode, panels are tiled into a `ceil(sqrt(n))`
 | 5–6 | 3×2 |
 | 7–9 | 3×3 |
 
-Cells are equal width and height; the canvas is filled top-down, left-right, in the order panels appear in `--viz`.
+Panels fill each row from left to right in `--viz` order, starting at the top. Integer division can leave a narrow black edge on the right or bottom.
 
 ## Frequency range
 
@@ -97,7 +97,7 @@ There's no built-in `songsee batch`; lean on the shell.
 for f in *.mp3; do songsee "$f" --style magma; done
 
 # Parallel via xargs.
-ls *.mp3 | xargs -P 8 -I{} songsee {} --width 1920 --height 540
+find . -name '*.mp3' -print0 | xargs -0 -P 2 -I{} songsee '{}' --width 1920 --height 540
 
 # find + GNU parallel.
 find . -name '*.flac' -print0 | parallel -0 songsee {} --style viridis -o {.}.png

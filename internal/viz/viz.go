@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"image"
 	"image/color"
-	"image/draw"
 	"math"
 	"slices"
 	"strings"
@@ -29,18 +28,6 @@ const (
 	Flux        Kind = "flux"
 )
 
-var validKinds = map[Kind]struct{}{
-	Spectrogram: {},
-	Mel:         {},
-	Chroma:      {},
-	HPSS:        {},
-	SelfSim:     {},
-	Loudness:    {},
-	Tempogram:   {},
-	MFCC:        {},
-	Flux:        {},
-}
-
 var kindNames = []string{
 	string(Spectrogram),
 	string(Mel),
@@ -55,26 +42,20 @@ var kindNames = []string{
 
 // ParseList normalizes a list of viz names, allowing comma-separated values.
 func ParseList(raw []string) ([]Kind, error) {
-	if len(raw) == 0 {
-		return []Kind{Spectrogram}, nil
-	}
-	seen := map[Kind]bool{}
 	out := make([]Kind, 0, len(raw))
 	for _, entry := range raw {
-		for _, part := range strings.Split(entry, ",") {
+		for part := range strings.SplitSeq(entry, ",") {
 			name := strings.ToLower(strings.TrimSpace(part))
 			if name == "" {
 				continue
 			}
 			kind := Kind(name)
-			if _, ok := validKinds[kind]; !ok {
+			if !slices.Contains(kindNames, name) {
 				return nil, fmt.Errorf("unknown viz: %s", name)
 			}
-			if seen[kind] {
-				continue
+			if !slices.Contains(out, kind) {
+				out = append(out, kind)
 			}
-			seen[kind] = true
-			out = append(out, kind)
 		}
 	}
 	if len(out) == 0 {
@@ -90,23 +71,17 @@ func KindsHelp() string {
 
 // Context holds shared analysis data for multiple visualizations.
 type Context struct {
-	Samples    []float64
-	SampleRate int
-	WindowSize int
-	HopSize    int
-	Spec       dsp.Spectrogram
-	power      []float64
+	Samples []float64
+	Spec    dsp.Spectrogram
+	power   []float64
 }
 
 // NewContext analyzes the samples and prepares the base spectrogram.
 func NewContext(samples []float64, sampleRate, windowSize, hopSize int) *Context {
 	spec := dsp.ComputeSpectrogram(samples, sampleRate, windowSize, hopSize)
 	return &Context{
-		Samples:    samples,
-		SampleRate: sampleRate,
-		WindowSize: windowSize,
-		HopSize:    hopSize,
-		Spec:       spec,
+		Samples: samples,
+		Spec:    spec,
 	}
 }
 
@@ -144,122 +119,72 @@ func Render(kind Kind, ctx *Context, opts RenderOptions) (*image.RGBA, error) {
 		})
 	case Mel:
 		mel := dsp.MelSpectrogramFromPower(&ctx.Spec, ctx.Power(), 0, opts.MinFreq, opts.MaxFreq)
-		minVal, maxVal := percentileRange(mel.Values, 0.05, 0.98)
-		return render.Heatmap(&mel, render.HeatmapOptions{
-			Width:    opts.Width,
-			Height:   opts.Height,
-			Palette:  opts.Palette,
-			Min:      minVal,
-			Max:      maxVal,
-			Clamp:    true,
-			FlipVert: true,
-		})
+		return opts.heatmap(&mel, 0.05, true)
 	case Chroma:
 		chroma := dsp.ChromaFromPower(&ctx.Spec, ctx.Power())
-		minVal, maxVal := percentileRange(chroma.Values, 0.1, 0.98)
-		return render.Heatmap(&chroma, render.HeatmapOptions{
-			Width:    opts.Width,
-			Height:   opts.Height,
-			Palette:  opts.Palette,
-			Min:      minVal,
-			Max:      maxVal,
-			Clamp:    true,
-			FlipVert: true,
-		})
+		return opts.heatmap(&chroma, 0.10, true)
 	case MFCC:
 		mfcc := dsp.MFCCFromPower(&ctx.Spec, ctx.Power(), 0, 0, opts.MinFreq, opts.MaxFreq)
-		minVal, maxVal := percentileRange(mfcc.Values, 0.05, 0.98)
-		return render.Heatmap(&mfcc, render.HeatmapOptions{
-			Width:    opts.Width,
-			Height:   opts.Height,
-			Palette:  opts.Palette,
-			Min:      minVal,
-			Max:      maxVal,
-			Clamp:    true,
-			FlipVert: true,
-		})
+		return opts.heatmap(&mfcc, 0.05, true)
 	case HPSS:
 		return renderHPSS(ctx, opts)
 	case SelfSim:
 		chroma := dsp.ChromaFromPower(&ctx.Spec, ctx.Power())
 		self := dsp.SelfSimilarity(chroma, 200)
 		applyGamma(&self, 1.4)
-		minVal, maxVal := percentileRange(self.Values, 0.1, 0.98)
-		return render.Heatmap(&self, render.HeatmapOptions{
-			Width:   opts.Width,
-			Height:  opts.Height,
-			Palette: opts.Palette,
-			Min:     minVal,
-			Max:     maxVal,
-			Clamp:   true,
-		})
-	case Loudness:
-		rms := dsp.RMSFrames(ctx.Samples, ctx.WindowSize, ctx.HopSize)
-		clamped := clampMax(rms, percentileValue(rms, 0.95))
-		return render.Loudness(clamped, opts.Width, opts.Height, opts.Palette)
+		return opts.heatmap(&self, 0.10, false)
 	case Tempogram:
 		temp := dsp.Tempogram(&ctx.Spec, 30, 240, 256)
-		minVal, maxVal := percentileRange(temp.Values, 0.05, 0.98)
-		return render.Heatmap(&temp, render.HeatmapOptions{
-			Width:    opts.Width,
-			Height:   opts.Height,
-			Palette:  opts.Palette,
-			Min:      minVal,
-			Max:      maxVal,
-			Clamp:    true,
-			FlipVert: true,
-		})
+		return opts.heatmap(&temp, 0.05, true)
+	case Loudness:
+		return opts.curve(dsp.RMSFrames(ctx.Samples, ctx.Spec.WindowSize, ctx.Spec.HopSize))
 	case Flux:
-		flux := dsp.SpectralFlux(&ctx.Spec)
-		clamped := clampMax(flux, percentileValue(flux, 0.95))
-		return render.Loudness(clamped, opts.Width, opts.Height, opts.Palette)
+		return opts.curve(dsp.SpectralFlux(&ctx.Spec))
 	default:
 		return nil, fmt.Errorf("unknown viz: %s", kind)
 	}
 }
 
+func (opts RenderOptions) heatmap(features *dsp.FeatureMap, low float64, flip bool) (*image.RGBA, error) {
+	lo, hi := percentileRange(features.Values, low, 0.98)
+	return render.Heatmap(features, render.HeatmapOptions{
+		Width: opts.Width, Height: opts.Height, Palette: opts.Palette,
+		Min: lo, Max: hi, Clamp: true, FlipVert: flip,
+	})
+}
+
+func (opts RenderOptions) curve(values []float64) (*image.RGBA, error) {
+	clamped := clampMax(values, percentileValue(values, 0.95))
+	return render.Loudness(clamped, opts.Width, opts.Height, opts.Palette)
+}
+
 func renderHPSS(ctx *Context, opts RenderOptions) (*image.RGBA, error) {
-	gap := 4
-	half := (opts.Height - gap) / 2
+	const gap = 4
+	height := opts.Height
+	half := (height - gap) / 2
 	if half <= 0 {
 		return nil, fmt.Errorf("invalid output size")
 	}
 	harm, perc := dsp.HPSS(&ctx.Spec, 9, 9)
-	hMin, hMax := percentileRange(harm.Values, 0.05, 0.98)
-	top, err := render.Heatmap(&harm, render.HeatmapOptions{
-		Width:    opts.Width,
-		Height:   half,
-		Palette:  opts.Palette,
-		Min:      hMin,
-		Max:      hMax,
-		Clamp:    true,
-		FlipVert: true,
-	})
+	opts.Height = half
+	top, err := opts.heatmap(&harm, 0.05, true)
 	if err != nil {
 		return nil, err
 	}
-	pMin, pMax := percentileRange(perc.Values, 0.05, 0.98)
-	bottom, err := render.Heatmap(&perc, render.HeatmapOptions{
-		Width:    opts.Width,
-		Height:   opts.Height - gap - half,
-		Palette:  opts.Palette,
-		Min:      pMin,
-		Max:      pMax,
-		Clamp:    true,
-		FlipVert: true,
-	})
+	opts.Height = height - gap - half
+	bottom, err := opts.heatmap(&perc, 0.05, true)
 	if err != nil {
 		return nil, err
 	}
-	canvas := image.NewRGBA(image.Rect(0, 0, opts.Width, opts.Height))
-	draw.Draw(canvas, canvas.Bounds(), &image.Uniform{C: color.RGBA{0, 0, 0, 255}}, image.Point{}, draw.Src)
-	draw.Draw(canvas, image.Rect(0, 0, opts.Width, half), top, image.Point{}, draw.Over)
-	draw.Draw(canvas, image.Rect(0, half+gap, opts.Width, half+gap+bottom.Bounds().Dy()), bottom, image.Point{}, draw.Over)
-	return canvas, nil
+	return render.Compose(opts.Width, height, []render.Panel{
+		{Image: top}, {Image: bottom, Y: half + gap},
+	}, color.RGBA{A: 255})
 }
 
+const percentileSamples = 20_000
+
 func percentileRange(values []float64, low, high float64) (minVal, maxVal float64) {
-	sample := sampleValues(values, 20000)
+	sample := sampleValues(values, percentileSamples)
 	if len(sample) == 0 {
 		return 0, 1
 	}
@@ -275,7 +200,7 @@ func percentileRange(values []float64, low, high float64) (minVal, maxVal float6
 }
 
 func percentileValue(values []float64, pct float64) float64 {
-	sample := sampleValues(values, 20000)
+	sample := sampleValues(values, percentileSamples)
 	if len(sample) == 0 {
 		return 1
 	}
@@ -298,9 +223,7 @@ func sampleValues(values []float64, maxSamples int) []float64 {
 		return nil
 	}
 	if len(values) <= maxSamples {
-		out := make([]float64, len(values))
-		copy(out, values)
-		return out
+		return slices.Clone(values)
 	}
 	stride := int(math.Ceil(float64(len(values)) / float64(maxSamples)))
 	out := make([]float64, 0, maxSamples)
@@ -338,7 +261,6 @@ func applyGamma(mapIn *dsp.FeatureMap, gamma float64) {
 	mapIn.Max = math.Inf(-1)
 	for i, v := range mapIn.Values {
 		if v < 0 {
-			mapIn.Values[i] = v
 			continue
 		}
 		out := math.Pow(v, gamma)

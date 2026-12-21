@@ -5,7 +5,7 @@ description: "Six built-in color maps for songsee: classic, magma, inferno, viri
 
 # Palettes
 
-`--style` picks a palette. All palettes are 5- or 6-stop linear gradients applied to normalized values in `[0, 1]`. The default is `classic`.
+`--style` picks a palette. The palettes are linear gradients with two to six stops applied to normalized values in `[0, 1]`. The default is `classic`.
 
 ```bash
 songsee track.mp3 --style magma
