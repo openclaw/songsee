@@ -11,13 +11,6 @@ func TestDecodeMP3Error(t *testing.T) {
 	}
 }
 
-func TestBinaryReadError(t *testing.T) {
-	var s int16
-	if err := binaryRead(bytes.NewReader([]byte{0x01}), &s); err == nil {
-		t.Fatalf("expected error")
-	}
-}
-
 func TestDecodeMP3IfCorrupt(t *testing.T) {
 	data := []byte{'I', 'D', '3', 0x03, 0x00}
 	_, ok, err := DecodeMP3If(bytes.NewReader(data))

@@ -1,16 +1,8 @@
-# 🌊 songsee — FFT so pretty, your ears will be jealous.
+# songsee
 
-![9-mode visualization example](example.png)
+Render a spectrogram or combine nine audio visualizations in one PNG or JPEG. Songsee decodes WAV and MP3 in Go and uses ffmpeg for other formats.
 
-## Features
-
-- **9 visualization modes**: spectrogram, mel, chroma, hpss, selfsim, loudness, tempogram, mfcc, flux
-- **6 color palettes**: classic, magma, inferno, viridis, gray, claw
-- **Auto-contrast**: per-panel percentile normalization for readable heatmaps
-- **Combine modes**: stack multiple visualizations in one grid image
-- **Universal input**: WAV, MP3, or anything ffmpeg can handle
-- **Fast**: native Go, no Python dependencies
-- **Flexible output**: PNG or JPEG, customizable dimensions
+![Nine visualization modes](example.png)
 
 ## Install
 
@@ -22,14 +14,12 @@ brew install steipete/tap/songsee
 go install github.com/steipete/songsee/cmd/songsee@latest
 ```
 
-Docker:
+To build the Docker image with ffmpeg, run the following from the repository root.
 
 ```bash
 docker build -t songsee .
 docker run --rm -v "$PWD:/input:ro" -v "$PWD/out:/output" songsee /input/track.mp3 --output /output/track.png
 ```
-
-The image includes `ffmpeg`, so batch and server runs do not depend on host audio tooling.
 
 ## Quick Start
 
@@ -65,23 +55,6 @@ songsee track.mp3 --viz hpss,chroma --style inferno -o viz.png --width 2560 --he
 
 `classic` · `magma` · `inferno` · `viridis` · `gray` · `claw`
 
-## Options
+## Reference
 
-```
---output        Output path (default: input name + extension)
---format        jpg or png (default: jpg)
---width         Output width (default: 1920)
---height        Output height (default: 1080)
---window        FFT window size (default: 2048)
---hop           Hop size (default: 512)
---min-freq      Minimum frequency in Hz
---max-freq      Maximum frequency in Hz
---start         Start time in seconds
---duration      Duration in seconds
---style         Palette name
---viz           Visualization list (repeatable or comma-separated)
-```
-
----
-
-Built by [@steipete](https://twitter.com/steipete)
+Run `songsee --help` for all flags. See the [CLI reference](docs/cli.md) for defaults and [rendering guide](docs/rendering.md) for file naming, grid layout, and batch examples.

@@ -55,31 +55,16 @@ func MelSpectrogramFromPower(spec *Spectrogram, power []float64, bands int, minF
 				out.Set(f, m, powerToDB(0))
 				continue
 			}
-			if center <= start {
-				center = (start + end) / 2
-			}
-			if center >= end {
+			if center <= start || center >= end {
 				center = (start + end) / 2
 			}
 			energy := 0.0
 			for b := start; b <= end; b++ {
 				var weight float64
 				if b < center {
-					den := float64(center - start)
-					if den > 0 {
-						weight = float64(b-start) / den
-					}
+					weight = float64(b-start) / float64(center-start)
 				} else {
-					den := float64(end - center)
-					if den > 0 {
-						weight = float64(end-b) / den
-					}
-				}
-				if weight < 0 {
-					weight = 0
-				}
-				if weight > 1 {
-					weight = 1
+					weight = float64(end-b) / float64(end-center)
 				}
 				energy += power[base+b] * weight
 			}
@@ -240,10 +225,7 @@ func Tempogram(spec *Spectrogram, minBPM, maxBPM, maxFrames int) FeatureMap {
 
 // SelfSimilarity computes a self-similarity matrix from a feature map.
 func SelfSimilarity(mapIn FeatureMap, maxFrames int) FeatureMap {
-	features := mapIn
-	if maxFrames > 0 && mapIn.Width > maxFrames {
-		features = DownsampleFeatureMap(mapIn, maxFrames)
-	}
+	features := DownsampleFeatureMap(mapIn, maxFrames)
 	frames := features.Width
 	out := NewFeatureMap(frames, frames)
 	if frames == 0 {
@@ -305,19 +287,7 @@ func DownsampleFeatureMap(mapIn FeatureMap, maxFrames int) FeatureMap {
 
 // RMSFrames computes RMS per frame for the given samples.
 func RMSFrames(samples []float64, windowSize, hopSize int) []float64 {
-	if windowSize <= 0 {
-		windowSize = 2048
-	}
-	if hopSize <= 0 {
-		hopSize = windowSize / 4
-	}
-	if hopSize <= 0 {
-		hopSize = 1
-	}
-	frames := 1
-	if len(samples) > windowSize {
-		frames = 1 + (len(samples)-windowSize+hopSize-1)/hopSize
-	}
+	windowSize, hopSize, frames := frameLayout(len(samples), windowSize, hopSize)
 	out := make([]float64, frames)
 	for f := 0; f < frames; f++ {
 		start := f * hopSize

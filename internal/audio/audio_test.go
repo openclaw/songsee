@@ -5,6 +5,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -27,7 +28,7 @@ func TestDecodeWAVBytes(t *testing.T) {
 }
 
 func TestDecodeWAVIfNotWAV(t *testing.T) {
-	_, ok, err := DecodeWAVIf(bytesReader([]byte("NOTWAVE12345")))
+	_, ok, err := DecodeWAVIf(bytes.NewReader([]byte("NOTWAVE12345")))
 	if err != nil {
 		t.Fatalf("DecodeWAVIf error: %v", err)
 	}
@@ -38,7 +39,7 @@ func TestDecodeWAVIfNotWAV(t *testing.T) {
 
 func TestDecodeWAVIfValid(t *testing.T) {
 	data := makeWAV([]int16{0, 1000, -1000}, 44100, 1)
-	pcm, ok, err := DecodeWAVIf(bytesReader(data))
+	pcm, ok, err := DecodeWAVIf(bytes.NewReader(data))
 	if err != nil {
 		t.Fatalf("DecodeWAVIf error: %v", err)
 	}
@@ -67,7 +68,7 @@ func TestDecodeMP3IfValid(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReadFile: %v", err)
 	}
-	pcm, ok, err := DecodeMP3If(bytesReader(data))
+	pcm, ok, err := DecodeMP3If(bytes.NewReader(data))
 	if err != nil {
 		t.Fatalf("DecodeMP3If: %v", err)
 	}
@@ -127,25 +128,37 @@ func TestDecodeBytesFFmpegFallbackError(t *testing.T) {
 	}
 }
 
-func TestDecodeMP3Bytes(t *testing.T) {
-	path := testdataPath(t, "sine.mp3")
-	data, err := os.ReadFile(path)
+func TestDecodeIgnoresMisleadingExtension(t *testing.T) {
+	mp3, err := os.ReadFile(testdataPath(t, "sine.mp3"))
 	if err != nil {
-		t.Fatalf("ReadFile: %v", err)
+		t.Fatal(err)
 	}
-	pcm, err := DecodeBytes(data, Options{})
-	if err != nil {
-		t.Fatalf("DecodeBytes: %v", err)
-	}
-	if len(pcm.Samples) == 0 {
-		t.Fatalf("empty samples")
+	for name, data := range map[string][]byte{
+		"audio.wav": mp3,
+		"audio.mp3": makeWAV([]int16{-1000, 0, 1000}, 44100, 1),
+	} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), name)
+			if err := os.WriteFile(path, data, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			opts := Options{FFmpegPath: "missing-ffmpeg"}
+			want, err := DecodeBytes(data, opts)
+			if err != nil || len(want.Samples) == 0 {
+				t.Fatalf("decode bytes: %v", err)
+			}
+			got, err := DecodeFile(path, opts)
+			if err != nil || got.SampleRate != want.SampleRate || !slices.Equal(got.Samples, want.Samples) {
+				t.Fatalf("decode %s differs from byte stream: %v", name, err)
+			}
+		})
 	}
 }
 
 func TestDecodeReader(t *testing.T) {
 	samples := []int16{0, 1000, -1000, 0}
 	data := makeWAV(samples, 48000, 1)
-	pcm, err := DecodeReader(bytesReader(data), Options{})
+	pcm, err := DecodeReader(bytes.NewReader(data), Options{})
 	if err != nil {
 		t.Fatalf("DecodeReader: %v", err)
 	}
@@ -210,7 +223,7 @@ func TestSliceDurationTooShort(t *testing.T) {
 }
 
 func TestDecodeMP3IfNotMP3(t *testing.T) {
-	_, ok, err := DecodeMP3If(bytesReader([]byte("NOTMP3DATA")))
+	_, ok, err := DecodeMP3If(bytes.NewReader([]byte("NOTMP3DATA")))
 	if err != nil {
 		t.Fatalf("DecodeMP3If error: %v", err)
 	}
@@ -220,7 +233,7 @@ func TestDecodeMP3IfNotMP3(t *testing.T) {
 }
 
 func TestDecodeWAVUnsupported(t *testing.T) {
-	_, err := decodeWAV(bytesReader([]byte("NOTWAVE12345")))
+	_, err := decodeWAV(bytes.NewReader([]byte("NOTWAVE12345")))
 	if err == nil {
 		t.Fatalf("expected error")
 	}
@@ -238,10 +251,6 @@ func testdataPath(t *testing.T, name string) string {
 		t.Fatalf("missing testdata: %v", err)
 	}
 	return path
-}
-
-func bytesReader(b []byte) *bytes.Reader {
-	return bytes.NewReader(b)
 }
 
 type errReader struct{}

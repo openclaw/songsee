@@ -3,18 +3,19 @@ package viz
 import (
 	"image/color"
 	"math"
+	"slices"
 	"testing"
 
 	"github.com/steipete/songsee/internal/dsp"
 )
 
 func TestParseList(t *testing.T) {
-	out, err := ParseList([]string{"spectrogram,mel", "chroma"})
+	out, err := ParseList([]string{"spectrogram,mel", " MEL, chroma ", "spectrogram"})
 	if err != nil {
 		t.Fatalf("ParseList: %v", err)
 	}
-	if len(out) != 3 {
-		t.Fatalf("unexpected list size")
+	if !slices.Equal(out, []Kind{Spectrogram, Mel, Chroma}) {
+		t.Fatalf("unexpected order: %v", out)
 	}
 	defaults, err := ParseList(nil)
 	if err != nil {
@@ -43,6 +44,24 @@ func TestRenderAllKinds(t *testing.T) {
 		}
 		if img.Bounds().Dx() != opts.Width || img.Bounds().Dy() != opts.Height {
 			t.Fatalf("Render %s size mismatch", kind)
+		}
+	}
+}
+
+func TestHPSSOddHeight(t *testing.T) {
+	ctx := NewContext(testSamples(), 44100, 512, 128)
+	white := func(float64) color.RGBA { return color.RGBA{255, 255, 255, 255} }
+	img, err := Render(HPSS, ctx, RenderOptions{Width: 3, Height: 9, Palette: white})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for y := range 9 {
+		want := white(0)
+		if y >= 2 && y < 6 {
+			want = color.RGBA{A: 255}
+		}
+		if got := img.RGBAAt(1, y); got != want {
+			t.Fatalf("row %d = %v, want %v", y, got, want)
 		}
 	}
 }

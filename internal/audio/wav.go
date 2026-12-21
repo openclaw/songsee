@@ -32,19 +32,15 @@ func remainingBytes(r io.ReadSeeker) (int64, error) {
 // DecodeWAVIf tries to decode WAV data, returning ok=false when not WAV.
 func DecodeWAVIf(r io.ReadSeeker) (Audio, bool, error) {
 	header := make([]byte, 12)
-	if _, err := io.ReadFull(r, header); err != nil {
+	_, err := io.ReadFull(r, header)
+	if _, seekErr := r.Seek(0, io.SeekStart); seekErr != nil {
+		return Audio{}, false, seekErr
+	}
+	if err != nil || string(header[:4]) != "RIFF" || string(header[8:]) != "WAVE" {
 		return Audio{}, false, err
 	}
-	if string(header[0:4]) != "RIFF" || string(header[8:12]) != "WAVE" {
-		_, _ = r.Seek(0, io.SeekStart)
-		return Audio{}, false, nil
-	}
-	_, _ = r.Seek(0, io.SeekStart)
 	pcm, err := decodeWAV(r)
-	if err != nil {
-		return Audio{}, true, err
-	}
-	return pcm, true, nil
+	return pcm, true, err
 }
 
 func decodeWAV(r io.ReadSeeker) (Audio, error) {

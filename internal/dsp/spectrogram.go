@@ -1,9 +1,7 @@
 // Package dsp provides spectral analysis utilities.
 package dsp
 
-import (
-	"math"
-)
+import "math"
 
 // Spectrogram contains log-magnitude FFT frames.
 type Spectrogram struct {
@@ -31,25 +29,27 @@ func HannWindow(n int) []float64 {
 	return w
 }
 
+// frameLayout keeps RMS and FFT windows aligned, including the final partial frame.
+func frameLayout(samples, window, hop int) (size, stride, frames int) {
+	if window <= 0 {
+		window = 2048
+	}
+	if hop <= 0 {
+		hop = max(1, window/4)
+	}
+	frames = 1
+	if samples > window {
+		frames += (samples - window + hop - 1) / hop
+	}
+	return window, hop, frames
+}
+
 // ComputeSpectrogram computes a log-magnitude spectrogram.
 func ComputeSpectrogram(samples []float64, sampleRate, windowSize, hopSize int) Spectrogram {
-	if windowSize <= 0 {
-		windowSize = 2048
-	}
-	if hopSize <= 0 {
-		hopSize = windowSize / 4
-	}
-	if hopSize <= 0 {
-		hopSize = 1
-	}
 	if sampleRate <= 0 {
 		sampleRate = 44100
 	}
-
-	frames := 1
-	if len(samples) > windowSize {
-		frames = 1 + (len(samples)-windowSize+hopSize-1)/hopSize
-	}
+	windowSize, hopSize, frames := frameLayout(len(samples), windowSize, hopSize)
 	bins := windowSize/2 + 1
 	values := make([]float64, frames*bins)
 

@@ -68,7 +68,7 @@ Slicing happens on samples after decoding; FFT framing then runs on the slice.
 
 - Native WAV/MP3 keep the file's sample rate. `--sample-rate` only affects the ffmpeg pipeline.
 - The Nyquist frequency (`sampleRate / 2`) is the upper bound visible in the spectrogram.
-- 44.1 kHz / 48 kHz inputs render with the default `--window 2048 --hop 512` at ≈21 ms / frame.
+- With `--hop 512`, frames start about 11.6 ms apart at 44.1 kHz or 10.7 ms apart at 48 kHz.
 
 ## Verbose decoding
 

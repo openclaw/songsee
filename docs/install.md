@@ -31,7 +31,7 @@ This builds against the Go version declared in `go.mod`. The binary lands in `$(
 git clone https://github.com/openclaw/songsee.git
 cd songsee
 make
-./songsee --version
+./bin/songsee --version
 ```
 
 `make` runs `go build` with the version string injected from `git describe`.
@@ -52,7 +52,7 @@ Override the lookup with `--ffmpeg /custom/path/ffmpeg` when you have several bu
 ```bash
 songsee --version
 songsee --help
-songsee testdata/sine.mp3    # render a tiny known-good file
+songsee track.mp3            # use a local audio file
 ```
 
 ## Updating

@@ -2,6 +2,7 @@ package audio
 
 import (
 	"bytes"
+	"encoding/binary"
 	"strings"
 	"testing"
 )
@@ -94,33 +95,13 @@ func TestDecodeWAVInvalidChannels(t *testing.T) {
 	}
 }
 
-func TestDecodeWAVHugeDataChunkSize(t *testing.T) {
-	// Crafted header claims a 4GiB-1 data chunk. Unfixed code
-	// make([]byte, chunkSize) from the raw uint32 may OOM or panic.
-	buf := &bytes.Buffer{}
-	buf.WriteString("RIFF")
-	writeU32(buf, 4+(8+16)+(8+4))
-	buf.WriteString("WAVE")
-
-	buf.WriteString("fmt ")
-	writeU32(buf, 16)
-	writeU16(buf, 1)
-	writeU16(buf, 1)
-	writeU32(buf, 44100)
-	writeU32(buf, 44100*2)
-	writeU16(buf, 2)
-	writeU16(buf, 16)
-
-	buf.WriteString("data")
-	writeU32(buf, 0xffffffff)
-	buf.Write([]byte{0, 0, 0, 0})
-
-	_, err := decodeWAV(bytes.NewReader(buf.Bytes()))
-	if err == nil {
-		t.Fatal("expected error for huge data chunkSize")
-	}
-	if !strings.Contains(err.Error(), "truncated") {
-		t.Fatalf("want truncated-header error, got %v", err)
+func TestDecodeWAVTruncatedData(t *testing.T) {
+	for _, declared := range []uint32{9 << 20, 1 << 30, 0xffffffff} {
+		data := makeWAVCustom(1, 16, []byte{0, 0, 0, 0}, 44100)
+		binary.LittleEndian.PutUint32(data[40:44], declared)
+		if _, err := decodeWAV(bytes.NewReader(data)); err == nil || !strings.Contains(err.Error(), "truncated") {
+			t.Fatalf("declared %d bytes, want truncated data error, got %v", declared, err)
+		}
 	}
 }
 
@@ -164,98 +145,19 @@ func TestDecodeWAVDataBeforeTruncatedFmt(t *testing.T) {
 	}
 }
 
-func TestDecodeWAVExtendedFmtOver1MiB(t *testing.T) {
-	// Current main reads the full declared fmt payload. A 1 MiB
-	// ceiling would reject a complete file the prefix-and-seek path
-	// can already skip without allocating the tail.
-	payload := []byte{0, 0, 0, 0}
-	fmtSize := (1 << 20) + 16
-	buf := &bytes.Buffer{}
-	buf.WriteString("RIFF")
-	writeU32(buf, uint32(4+(8+fmtSize)+(8+len(payload))))
-	buf.WriteString("WAVE")
-
-	buf.WriteString("fmt ")
-	writeU32(buf, uint32(fmtSize))
-	writeU16(buf, 1)
-	writeU16(buf, 1)
-	writeU32(buf, 44100)
-	writeU32(buf, 44100*2)
-	writeU16(buf, 2)
-	writeU16(buf, 16)
-	buf.Write(make([]byte, fmtSize-16))
-
-	buf.WriteString("data")
-	writeU32(buf, uint32(len(payload)))
-	buf.Write(payload)
-
-	pcm, err := DecodeBytes(buf.Bytes(), Options{})
-	if err != nil {
-		t.Fatalf("DecodeBytes: %v", err)
-	}
-	if len(pcm.Samples) == 0 {
-		t.Fatalf("empty samples")
-	}
-}
-
-func TestDecodeWAVExtendedFmtOver1KiB(t *testing.T) {
-	// Main accepts fmt payloads larger than WAVEFORMATEXTENSIBLE (40)
-	// and ignores the trailing bytes. A 1 KiB reject would break those.
-	payload := []byte{0, 0, 0, 0}
-	fmtSize := 2048
-	buf := &bytes.Buffer{}
-	buf.WriteString("RIFF")
-	writeU32(buf, uint32(4+(8+fmtSize)+(8+len(payload))))
-	buf.WriteString("WAVE")
-
-	buf.WriteString("fmt ")
-	writeU32(buf, uint32(fmtSize))
-	writeU16(buf, 1)
-	writeU16(buf, 1)
-	writeU32(buf, 44100)
-	writeU32(buf, 44100*2)
-	writeU16(buf, 2)
-	writeU16(buf, 16)
-	buf.Write(make([]byte, fmtSize-16))
-
-	buf.WriteString("data")
-	writeU32(buf, uint32(len(payload)))
-	buf.Write(payload)
-
-	pcm, err := DecodeBytes(buf.Bytes(), Options{})
-	if err != nil {
-		t.Fatalf("DecodeBytes: %v", err)
-	}
-	if len(pcm.Samples) == 0 {
-		t.Fatalf("empty samples")
-	}
-}
-
-func TestDecodeWAVOneGiBDataHeaderRejected(t *testing.T) {
-	buf := &bytes.Buffer{}
-	buf.WriteString("RIFF")
-	writeU32(buf, 4+(8+16)+(8+4))
-	buf.WriteString("WAVE")
-
-	buf.WriteString("fmt ")
-	writeU32(buf, 16)
-	writeU16(buf, 1)
-	writeU16(buf, 1)
-	writeU32(buf, 44100)
-	writeU32(buf, 44100*2)
-	writeU16(buf, 2)
-	writeU16(buf, 16)
-
-	buf.WriteString("data")
-	writeU32(buf, 1<<30)
-	buf.Write([]byte{0, 0, 0, 0})
-
-	_, err := decodeWAV(bytes.NewReader(buf.Bytes()))
-	if err == nil {
-		t.Fatal("expected error for 1GiB data header")
-	}
-	if !strings.Contains(err.Error(), "truncated") {
-		t.Fatalf("want truncated-header error, got %v", err)
+func TestDecodeWAVExtendedFmt(t *testing.T) {
+	for _, size := range []int{2048, (1 << 20) + 16} {
+		base := makeWAVCustom(1, 16, []byte{0, 0, 0, 0}, 44100)
+		// Keep the format prefix and move the data chunk past the extension.
+		data := make([]byte, len(base)+size-16)
+		copy(data, base[:36])
+		copy(data[20+size:], base[36:])
+		binary.LittleEndian.PutUint32(data[4:8], uint32(len(data)-8))
+		binary.LittleEndian.PutUint32(data[16:20], uint32(size))
+		pcm, err := DecodeBytes(data, Options{})
+		if err != nil || len(pcm.Samples) != 2 {
+			t.Fatalf("fmt size %d: got %d samples, %v", size, len(pcm.Samples), err)
+		}
 	}
 }
 
@@ -285,35 +187,6 @@ func TestDecodeWAVValidDataAboveOld32MiBCap(t *testing.T) {
 	}
 	if len(pcm.Samples) != len(payload)/4 {
 		t.Fatalf("samples=%d want %d", len(pcm.Samples), len(payload)/4)
-	}
-}
-
-func TestDecodeWAV16BitOver8MiBNotSampleCap(t *testing.T) {
-	// 9 MiB of 16-bit mono is 4.5M samples, under maxDecodedSamples.
-	// Comparing the byte count to the sample cap used to reject this.
-	payload := []byte{0, 0}
-	buf := &bytes.Buffer{}
-	buf.WriteString("RIFF")
-	writeU32(buf, uint32(4+(8+16)+(8+len(payload))))
-	buf.WriteString("WAVE")
-	buf.WriteString("fmt ")
-	writeU32(buf, 16)
-	writeU16(buf, 1)
-	writeU16(buf, 1)
-	writeU32(buf, 44100)
-	writeU32(buf, 44100*2)
-	writeU16(buf, 2)
-	writeU16(buf, 16)
-	buf.WriteString("data")
-	writeU32(buf, 9<<20)
-	buf.Write(payload)
-
-	_, err := decodeWAV(bytes.NewReader(buf.Bytes()))
-	if err == nil {
-		t.Fatal("expected truncated data chunk")
-	}
-	if !strings.Contains(err.Error(), "truncated") {
-		t.Fatalf("want truncated-header error, got %v", err)
 	}
 }
 

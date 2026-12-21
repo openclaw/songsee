@@ -15,9 +15,6 @@ func Loudness(values []float64, width, height int, palette Palette) (*image.RGBA
 	if palette == nil {
 		return nil, fmt.Errorf("palette required")
 	}
-	if len(values) == 0 {
-		return image.NewRGBA(image.Rect(0, 0, width, height)), nil
-	}
 
 	maxVal := 0.0
 	for _, v := range values {
@@ -46,9 +43,6 @@ func Loudness(values []float64, width, height int, palette Palette) (*image.RGBA
 		level := int(math.Round(norm * float64(height-1)))
 		col := palette(norm)
 		for y := height - 1; y >= height-1-level; y-- {
-			if y < 0 || y >= height {
-				continue
-			}
 			setRGBA(img, x, y, col)
 		}
 	}
