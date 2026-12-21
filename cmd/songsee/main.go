@@ -109,7 +109,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 2
 	}
 
-	if math.IsNaN(cfg.MinFreq) || math.IsInf(cfg.MinFreq, 0) || math.IsNaN(cfg.MaxFreq) || math.IsInf(cfg.MaxFreq, 0) || cfg.MinFreq < 0 || cfg.MaxFreq < 0 {
+	if !render.ValidFrequency(cfg.MinFreq) || !render.ValidFrequency(cfg.MaxFreq) {
 		return dieUsage(stderr, ctx, "--min-freq and --max-freq must be finite and >= 0")
 	}
 	if cfg.MaxFreq > 0 && cfg.MaxFreq <= cfg.MinFreq {
