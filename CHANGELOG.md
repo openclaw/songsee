@@ -2,6 +2,8 @@
 
 ## 0.1.6 - Unreleased
 
+- Wait seven days before Dependabot proposes new Go module and GitHub Actions versions.
+
 ## 0.1.5 - 2026-12-21
 
 **Highlights:** Remove false bright bands from silent mel spectrograms, reject invalid frequency bounds before decoding, and patch CVE-2026-143945 in documentation builds. Thanks @joshavant for the Node.js fix.
