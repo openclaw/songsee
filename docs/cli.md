@@ -33,6 +33,8 @@ songsee <input> [flags]
 | `--min-freq` | float (Hz) | `0` | Lower bound of the visible frequency band. |
 | `--max-freq` | float (Hz) | Nyquist | Upper bound of the visible frequency band. Must exceed `--min-freq`. |
 
+Both frequency bounds must be finite and nonnegative. A zero maximum selects the Nyquist frequency. A positive maximum must exceed the minimum.
+
 ## Slicing
 
 | flag | type | default | description |

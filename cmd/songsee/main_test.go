@@ -992,14 +992,14 @@ func genSineMixSamples(n int) []int16 {
 	return out
 }
 
-func TestRunRejectsNonFiniteSliceBeforeDecode(t *testing.T) {
-	for _, flag := range []string{"--start", "--duration"} {
-		for _, value := range []string{"NaN", "+Inf", "-Inf"} {
+func TestRunRejectsInvalidBoundsBeforeDecode(t *testing.T) {
+	for _, flag := range []string{"--start", "--duration", "--min-freq", "--max-freq"} {
+		for _, value := range []string{"NaN", "+Inf", "-Inf", "-10"} {
 			t.Run(flag+"="+value, func(t *testing.T) {
 				stdout, stderr := &bytes.Buffer{}, &bytes.Buffer{}
 				exit := run([]string{flag + "=" + value, "missing.wav"}, bytes.NewReader(nil), stdout, stderr)
 				if exit != 2 || !strings.Contains(stderr.String(), "finite") {
-					t.Fatalf("expected usage error for non-finite time, got %d: %s", exit, stderr.String())
+					t.Fatalf("expected usage error for invalid bound, got %d: %s", exit, stderr.String())
 				}
 			})
 		}

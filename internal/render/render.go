@@ -22,6 +22,11 @@ type Options struct {
 	FlipVert bool
 }
 
+// ValidFrequency accepts finite, nonnegative bounds, including the Nyquist sentinel.
+func ValidFrequency(hz float64) bool {
+	return hz >= 0 && hz <= math.MaxFloat64
+}
+
 // Spectrogram renders a spectrogram into an RGBA image.
 func Spectrogram(spec *dsp.Spectrogram, opts Options) (*image.RGBA, error) {
 	if spec == nil {
@@ -32,6 +37,9 @@ func Spectrogram(spec *dsp.Spectrogram, opts Options) (*image.RGBA, error) {
 	}
 	if opts.Palette == nil {
 		return nil, fmt.Errorf("palette required")
+	}
+	if !ValidFrequency(opts.MinFreq) || !ValidFrequency(opts.MaxFreq) {
+		return nil, fmt.Errorf("invalid frequency range")
 	}
 
 	minDB := spec.Min
@@ -46,11 +54,13 @@ func Spectrogram(spec *dsp.Spectrogram, opts Options) (*image.RGBA, error) {
 
 	minBin := 0
 	maxBin := spec.Bins - 1
-	if opts.MinFreq > 0 {
-		minBin = int(opts.MinFreq / spec.BinHz)
-	}
-	if opts.MaxFreq > 0 {
-		maxBin = int(opts.MaxFreq / spec.BinHz)
+	if spec.BinHz > 0 {
+		if opts.MinFreq > 0 {
+			minBin = int(opts.MinFreq / spec.BinHz)
+		}
+		if opts.MaxFreq > 0 {
+			maxBin = int(opts.MaxFreq / spec.BinHz)
+		}
 	}
 	if minBin < 0 {
 		minBin = 0
