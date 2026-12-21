@@ -52,3 +52,20 @@ func TestComputeSpectrogramDefaults(t *testing.T) {
 		t.Fatalf("frames = %d", spec.Frames)
 	}
 }
+
+func TestComputeSpectrogramNonPowerOfTwoWindow(t *testing.T) {
+	samples := make([]float64, 1024)
+	for i := range samples {
+		samples[i] = 0.25
+	}
+	spec := ComputeSpectrogram(samples, 44100, 300, 100)
+	if spec.WindowSize != 512 {
+		t.Fatalf("window = %d, want 512", spec.WindowSize)
+	}
+	if spec.Bins != 257 {
+		t.Fatalf("bins = %d, want 257", spec.Bins)
+	}
+	if spec.Frames <= 0 || len(spec.Values) != spec.Frames*spec.Bins {
+		t.Fatalf("unexpected spec shape: frames=%d bins=%d values=%d", spec.Frames, spec.Bins, len(spec.Values))
+	}
+}

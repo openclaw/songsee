@@ -44,10 +44,21 @@ func frameLayout(samples, window, hop int) (size, stride, frames int) {
 	return window, hop, frames
 }
 
+func nextPowerOfTwo(n int) int {
+	p := 1
+	for p < n && p <= math.MaxInt/2 {
+		p <<= 1
+	}
+	return p
+}
+
 // ComputeSpectrogram computes a log-magnitude spectrogram.
 func ComputeSpectrogram(samples []float64, sampleRate, windowSize, hopSize int) Spectrogram {
 	if sampleRate <= 0 {
 		sampleRate = 44100
+	}
+	if windowSize > 0 && windowSize&(windowSize-1) != 0 {
+		windowSize = nextPowerOfTwo(windowSize)
 	}
 	windowSize, hopSize, frames := frameLayout(len(samples), windowSize, hopSize)
 	bins := windowSize/2 + 1
