@@ -2,6 +2,7 @@
 
 ## 0.1.5 - Unreleased
 
+- Build: update the Docker runtime to Alpine 3.25, refresh pinned GitHub Actions, and use golangci-lint 2.16.0 and deadcode 0.54.0.
 - CI and Pages now build the documentation with Node.js 26.15.1. For local `make docs-site` builds on Node 26, use 26.15.1 or a later patched 26.x release for [CVE-2026-143945](https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability). The Go CLI does not require Node.js.
 - DSP: render collapsed mel bands and sub-floor power at a consistent silence floor, avoid spurious silent MFCC coefficients, and prevent zero-hop panics for small RMS windows. Thanks @vefose (#30).
 - Dependencies: update Kong to 1.17.0 and use the Go 1.27.5 toolchain while preserving Go 1.25 compatibility.
