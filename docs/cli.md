@@ -11,6 +11,8 @@ songsee <input> [flags]
 
 `<input>` is a file path or `-` for stdin.
 
+Omit optional flags to use their defaults. Explicit input, output and ffmpeg paths must be nonblank. Each `--viz` entry needs a name, including in comma-separated lists. Invalid values exit with code 2 before decoding.
+
 ## Inputs and output
 
 | flag | type | default | description |
@@ -53,7 +55,7 @@ Both frequency bounds must be finite and nonnegative. A zero maximum selects the
 
 | flag | type | default | description |
 |------|------|---------|-------------|
-| `--sample-rate` | int | `44100` | Sample rate requested from the ffmpeg fallback. Native WAV/MP3 keep the file's rate. |
+| `--sample-rate` | int | `44100` | Positive sample rate requested from the ffmpeg fallback. Native WAV/MP3 keep the file's rate. |
 | `--ffmpeg` | string | first `ffmpeg` on `PATH` | Override the ffmpeg binary used for non-WAV/MP3 inputs. |
 | `--ffmpeg-timeout` | duration | `0s` | Optional deadline for the ffmpeg fallback. `0s` means no deadline. Negative values are rejected. |
 

@@ -37,6 +37,8 @@ songsee track.mp3 --viz spectrogram,mel,chroma,hpss,selfsim,loudness,tempogram,m
 songsee track.mp3 --viz hpss,chroma --style inferno -o viz.png --width 2560 --height 1440
 ```
 
+Omit `--output` for the default image name. Explicit paths and visualization names must be nonblank. A named output cannot point to the input audio, even through a link.
+
 ## Visualization Modes
 
 | Mode | Description |

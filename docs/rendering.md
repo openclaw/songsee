@@ -21,6 +21,8 @@ If `-o` ends in `.png`, `.jpg`, or `.jpeg`, the encoder follows the extension ev
 
 When the input is `-` (stdin) and no `-o` is given, the output filename is `songsee.jpg` (or `.png`) in the current directory.
 
+Choose an output file distinct from the input audio. Songsee checks the opened destination before truncating it and refuses hard links and symbolic links to the source. When redirecting stdout, choose a different file yourself because the shell opens it before launching songsee.
+
 ## Format
 
 ```bash

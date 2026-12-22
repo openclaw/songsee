@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"slices"
 	"strings"
 	"time"
 
@@ -25,8 +26,8 @@ import (
 var version = "dev"
 
 type cli struct {
-	Input         string           `arg:"" help:"file path or '-' for stdin"`
-	Output        string           `short:"o" help:"output image path"`
+	Input         pathValue        `arg:"" help:"file path or '-' for stdin"`
+	Output        pathValue        `short:"o" placeholder:"STRING" help:"output image path"`
 	Format        string           `help:"output format: jpg or png" default:"jpg"`
 	Width         int              `help:"output width in pixels" default:"1920"`
 	Height        int              `help:"output height in pixels" default:"1080"`
@@ -38,12 +39,22 @@ type cli struct {
 	Duration      float64          `name:"duration" help:"duration in seconds (0 = full)"`
 	SampleRate    int              `name:"sample-rate" help:"ffmpeg output sample rate" default:"44100"`
 	Style         string           `help:"palette style: ${styles}" default:"classic"`
-	Viz           []string         `name:"viz" help:"visualizations (repeatable or comma-separated): ${viz}"`
-	FFmpegPath    string           `name:"ffmpeg" help:"path to ffmpeg binary"`
+	Viz           []string         `name:"viz" sep:"none" placeholder:"VIZ,..." help:"visualizations (repeatable or comma-separated): ${viz}"`
+	FFmpegPath    pathValue        `name:"ffmpeg" placeholder:"STRING" help:"path to ffmpeg binary"`
 	FFmpegTimeout time.Duration    `name:"ffmpeg-timeout" help:"optional ffmpeg fallback deadline (0 = none)" default:"0s"`
 	Quiet         bool             `short:"q" help:"suppress stdout output"`
 	Verbose       bool             `short:"v" help:"verbose stderr output"`
 	Version       kong.VersionFlag `name:"version" help:"print version"`
+}
+
+type pathValue string
+
+func (p *pathValue) UnmarshalText(text []byte) error {
+	if strings.TrimSpace(string(text)) == "" {
+		return errors.New("path must not be blank")
+	}
+	*p = pathValue(text)
+	return nil
 }
 
 type exitPanic struct {
@@ -55,7 +66,6 @@ func main() {
 }
 
 func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
-	formatSet := hasFlag(args, "--format")
 	cfg := cli{}
 	exitCode := -1
 
@@ -100,13 +110,9 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 1
 	}
 
-	input := cfg.Input
-	if input == "" {
-		if ctx != nil {
-			ctx.Stdout = stderr
-			_ = ctx.PrintUsage(false)
-		}
-		return 2
+	input := string(cfg.Input)
+	if cfg.SampleRate <= 0 {
+		return dieUsage(stderr, ctx, "--sample-rate must be > 0")
 	}
 
 	if !render.ValidFrequency(cfg.MinFreq) || !render.ValidFrequency(cfg.MaxFreq) {
@@ -139,7 +145,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		format = "jpg"
 	}
 
-	output := cfg.Output
+	output := string(cfg.Output)
 	if output == "" {
 		if input == "-" {
 			output = "songsee." + format
@@ -156,7 +162,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		case ".jpg", ".jpeg":
 			format = "jpg"
 		default:
-			if !formatSet {
+			if !slices.ContainsFunc(ctx.Path, func(p *kong.Path) bool { return p.Flag != nil && p.Flag.Name == "format" }) {
 				output = output + "." + format
 			}
 		}
@@ -180,13 +186,24 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 
 	opts := audio.Options{
 		SampleRate:    cfg.SampleRate,
-		FFmpegPath:    cfg.FFmpegPath,
+		FFmpegPath:    string(cfg.FFmpegPath),
 		FFmpegTimeout: cfg.FFmpegTimeout,
 	}
 	var pcm audio.Audio
+	var source os.FileInfo
 	if input == "-" {
+		if f, ok := stdin.(*os.File); ok {
+			source, err = f.Stat()
+			if err != nil {
+				return die(stderr, err)
+			}
+		}
 		pcm, err = audio.DecodeReader(stdin, opts)
 	} else {
+		source, err = os.Stat(input)
+		if err != nil {
+			return die(stderr, err)
+		}
 		pcm, err = audio.DecodeFile(input, opts)
 	}
 	if err != nil {
@@ -235,7 +252,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return die(stderr, err)
 	}
 
-	if err := writeImage(output, format, img, stdout); err != nil {
+	if err := writeImage(output, format, img, stdout, source); err != nil {
 		return die(stderr, err)
 	}
 
@@ -301,16 +318,29 @@ func gridLayout(count, width, height, gap int) (grid, error) {
 	}, nil
 }
 
-func writeImage(path, format string, img image.Image, stdout io.Writer) error {
+func writeImage(path, format string, img image.Image, stdout io.Writer, source os.FileInfo) error {
 	var out io.Writer
 	if path == "-" {
 		out = stdout
 	} else {
-		file, err := os.Create(path)
+		file, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY, 0o666)
 		if err != nil {
 			return err
 		}
 		defer func() { _ = file.Close() }()
+		// Check the open file before truncation so links cannot overwrite the audio.
+		dest, err := file.Stat()
+		if err != nil {
+			return err
+		}
+		if source != nil && os.SameFile(source, dest) {
+			return errors.New("output would overwrite the input audio")
+		}
+		if dest.Mode().IsRegular() {
+			if err := file.Truncate(0); err != nil {
+				return err
+			}
+		}
 		out = file
 	}
 
@@ -340,14 +370,4 @@ func dieUsage(stderr io.Writer, ctx *kong.Context, msg string) int {
 
 func isPowerOfTwo(v int) bool {
 	return v > 0 && (v&(v-1)) == 0
-}
-
-func hasFlag(args []string, name string) bool {
-	for i := 0; i < len(args); i++ {
-		arg := args[i]
-		if arg == name || strings.HasPrefix(arg, name+"=") {
-			return true
-		}
-	}
-	return false
 }

@@ -47,7 +47,7 @@ func ParseList(raw []string) ([]Kind, error) {
 		for part := range strings.SplitSeq(entry, ",") {
 			name := strings.ToLower(strings.TrimSpace(part))
 			if name == "" {
-				continue
+				return nil, fmt.Errorf("--viz requires a non-empty visualization name")
 			}
 			kind := Kind(name)
 			if !slices.Contains(kindNames, name) {
