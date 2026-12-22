@@ -1,10 +1,13 @@
 # Changelog
 
-## 0.1.6 - Unreleased
+## 0.1.7 - Unreleased
+
+## 0.1.6 - 2026-12-22
+
+**Highlights:** Songsee now protects your audio when the output points to the original file, even through a symlink or hard link. It also catches invalid render options before decoding.
 
 - Protect input audio from being overwritten through a matching output path, symlink or hard link.
 - Reject blank paths, empty visualization entries and nonpositive sample rates before decoding. Treat `--format` after `--` as a literal filename.
-
 - Wait seven days before Dependabot proposes new Go module and GitHub Actions versions.
 
 ## 0.1.5 - 2026-12-21
