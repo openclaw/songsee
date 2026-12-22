@@ -10,7 +10,6 @@ func FFTInPlace(x []complex128) {
 		return
 	}
 
-	// Bit-reversal permutation.
 	j := 0
 	for i := 1; i < n; i++ {
 		bit := n >> 1
