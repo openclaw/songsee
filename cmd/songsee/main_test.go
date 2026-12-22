@@ -576,7 +576,7 @@ func (errSentinel) Error() string { return "boom" }
 
 func TestWriteImageUnknownFormat(t *testing.T) {
 	buf := &bytes.Buffer{}
-	err := writeImage("-", "gif", image.NewRGBA(image.Rect(0, 0, 1, 1)), buf)
+	err := writeImage("-", "gif", image.NewRGBA(image.Rect(0, 0, 1, 1)), buf, nil)
 	if err == nil {
 		t.Fatalf("expected error")
 	}
@@ -587,10 +587,10 @@ func TestWriteImagePNGAndJPG(t *testing.T) {
 	pngPath := filepath.Join(dir, "out.png")
 	jpgPath := filepath.Join(dir, "out.jpg")
 	img := image.NewRGBA(image.Rect(0, 0, 2, 2))
-	if err := writeImage(pngPath, "png", img, &bytes.Buffer{}); err != nil {
+	if err := writeImage(pngPath, "png", img, &bytes.Buffer{}, nil); err != nil {
 		t.Fatalf("write png: %v", err)
 	}
-	if err := writeImage(jpgPath, "jpg", img, &bytes.Buffer{}); err != nil {
+	if err := writeImage(jpgPath, "jpg", img, &bytes.Buffer{}, nil); err != nil {
 		t.Fatalf("write jpg: %v", err)
 	}
 	if _, err := os.Stat(pngPath); err != nil {
@@ -625,19 +625,6 @@ func TestIsPowerOfTwo(t *testing.T) {
 	}
 	if isPowerOfTwo(0) {
 		t.Fatalf("unexpected power of two")
-	}
-}
-
-func TestHasFlag(t *testing.T) {
-	args := []string{"--format", "png", "--style=magma"}
-	if !hasFlag(args, "--format") {
-		t.Fatalf("expected format flag")
-	}
-	if !hasFlag(args, "--style") {
-		t.Fatalf("expected style flag")
-	}
-	if hasFlag(args, "--nope") {
-		t.Fatalf("unexpected flag")
 	}
 }
 
