@@ -154,7 +154,6 @@ func parseWavFormat(buf []byte, fmtChunk *wavFormat) error {
 func decodeWavData(fmtChunk wavFormat, data []byte) (Audio, error) {
 	format := fmtChunk.AudioFormat
 	if fmtChunk.Extensible {
-		// PCM subformat GUID 00000001-0000-0010-8000-00aa00389b71
 		if isGUID(fmtChunk.SubFormat, 0x00000001) {
 			format = 1
 		} else if isGUID(fmtChunk.SubFormat, 0x00000003) {
@@ -164,7 +163,6 @@ func decodeWavData(fmtChunk wavFormat, data []byte) (Audio, error) {
 
 	switch format {
 	case 1, 3:
-		// PCM or IEEE float.
 	default:
 		return Audio{}, fmt.Errorf("wav: unsupported format %d", format)
 	}
