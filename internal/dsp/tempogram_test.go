@@ -3,7 +3,6 @@ package dsp
 import "testing"
 
 func TestTempogramPreservesTempoWhenCapped(t *testing.T) {
-	// A 120 BPM onset every 50 frames at 100 frames/second.
 	spec := Spectrogram{Frames: 1200, Bins: 1, SampleRate: 8000, HopSize: 80, Values: make([]float64, 1200)}
 	for frame := 25; frame < spec.Frames; frame += 50 {
 		spec.Values[frame] = 1

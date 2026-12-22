@@ -195,7 +195,6 @@ func Tempogram(spec *Spectrogram, minBPM, maxBPM, maxFrames int) FeatureMap {
 	}
 
 	for t := 0; t < frames; t++ {
-		// Limit output columns without changing the onset signal's time resolution.
 		center := len(flux) / 2
 		if frames > 1 {
 			center = int(float64(t) * float64(len(flux)-1) / float64(frames-1))
