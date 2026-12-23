@@ -25,12 +25,20 @@ func TestDecodeWAVRejectsPartialFrames(t *testing.T) {
 				binary.LittleEndian.PutUint16(data[22:24], uint16(channels))
 				binary.LittleEndian.PutUint32(data[28:32], uint32(44100*frameSize))
 				binary.LittleEndian.PutUint16(data[32:34], uint16(frameSize))
-				// RIFF padding is outside the declared audio payload.
 				data = append(data, 0)
 				binary.LittleEndian.PutUint32(data[4:8], uint32(len(data)-8))
 				_, err := DecodeBytes(data, Options{})
 				if err == nil || !strings.Contains(err.Error(), "incomplete sample frame") {
 					t.Fatalf("expected incomplete sample frame error, got %v", err)
+				}
+
+				binary.LittleEndian.PutUint32(data[40:44], uint32(2*frameSize))
+				pcm, err := DecodeBytes(data, Options{})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if pcm.SampleRate != 44100 || len(pcm.Samples) != 2 {
+					t.Fatalf("complete payload decoded rate=%d frames=%d", pcm.SampleRate, len(pcm.Samples))
 				}
 			})
 		}
