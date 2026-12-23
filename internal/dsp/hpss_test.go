@@ -9,7 +9,6 @@ import (
 )
 
 func TestMedian9(t *testing.T) {
-	// Every permutation covers distinct values; binary inputs cover all duplicate patterns.
 	v := []float64{-4, -3, -2, -1, 0, 1, 2, 3, 4}
 	var permute func(int)
 	permute = func(i int) {

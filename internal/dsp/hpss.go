@@ -101,7 +101,6 @@ func median9(v []float64) float64 {
 	p0, p1, p2 := v[0], v[1], v[2]
 	p3, p4, p5 := v[3], v[4], v[5]
 	p6, p7, p8 := v[6], v[7], v[8]
-	// The 19-comparator median network, omitting unused outputs.
 	p1, p2 = min(p1, p2), max(p1, p2)
 	p4, p5 = min(p4, p5), max(p4, p5)
 	p7, p8 = min(p7, p8), max(p7, p8)
