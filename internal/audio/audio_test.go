@@ -75,8 +75,15 @@ func TestDecodeMP3IfValid(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected ok=true")
 	}
-	if len(pcm.Samples) == 0 {
-		t.Fatalf("empty samples")
+	const (
+		fixtureFrames   = 41
+		samplesPerFrame = 1152
+	)
+	if got, want := len(pcm.Samples), fixtureFrames*samplesPerFrame; got != want {
+		t.Fatalf("mono MP3 decoded to %d samples, want %d", got, want)
+	}
+	if pcm.SampleRate != 44100 {
+		t.Fatalf("sample rate = %d, want 44100", pcm.SampleRate)
 	}
 }
 

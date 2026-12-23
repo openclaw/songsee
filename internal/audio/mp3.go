@@ -13,7 +13,6 @@ func DecodeMP3If(r io.ReadSeeker) (Audio, bool, error) {
 	if _, err := io.ReadFull(r, header); err != nil {
 		return Audio{}, false, err
 	}
-	// ADTS AAC and other MPEG audio layers share the sync prefix with Layer III.
 	isMP3 := string(header[0:3]) == "ID3" || (header[0] == 0xFF && header[1]&0xE6 == 0xE2)
 	_, _ = r.Seek(0, io.SeekStart)
 	if !isMP3 {
@@ -32,7 +31,6 @@ func decodeMP3(r io.Reader) (Audio, error) {
 	if err != nil {
 		return Audio{}, err
 	}
-	// go-mp3 always emits little-endian stereo int16, including for mono sources.
 	if len(pcm)%4 != 0 {
 		return Audio{}, errors.New("mp3: incomplete stereo frame")
 	}
