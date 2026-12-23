@@ -317,9 +317,12 @@ func TestLoudnessErrors(t *testing.T) {
 func TestLoudnessRejectsNonFinite(t *testing.T) {
 	palette := func(float64) color.RGBA { return color.RGBA{A: 255} }
 	for _, sample := range []float64{math.NaN(), math.Inf(1), math.Inf(-1)} {
-		_, err := Loudness([]float64{0.25, sample, 1}, 3, 16, palette)
-		if err == nil {
-			t.Fatalf("Loudness(%v) succeeded, want non-finite error", sample)
+		img, err := Loudness([]float64{0.25, sample, 1}, 3, 16, palette)
+		if err == nil || err.Error() != "non-finite loudness sample" {
+			t.Fatalf("Loudness(%v) error = %v, want non-finite loudness sample", sample, err)
+		}
+		if img != nil {
+			t.Fatalf("Loudness(%v) returned an image", sample)
 		}
 	}
 }
