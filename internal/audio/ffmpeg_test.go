@@ -2,6 +2,8 @@ package audio
 
 import (
 	"bytes"
+	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -156,7 +158,6 @@ func TestDecodeWithFFmpegTimeoutWithInheritedPipes(t *testing.T) {
 		}
 	})
 
-	// Allow the wrapper to start on a busy host; the child outlives this bound.
 	const timeout = 5 * time.Second
 	start := time.Now()
 	_, err := DecodeWithFFmpeg("input.bin", nil, 44100, ffmpegPath, timeout)
@@ -168,6 +169,9 @@ func TestDecodeWithFFmpegTimeoutWithInheritedPipes(t *testing.T) {
 	}
 	if err == nil || !strings.Contains(err.Error(), "timed out") {
 		t.Fatalf("expected timeout, got %v", err)
+	}
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("expected a wrapped deadline error, got %v", err)
 	}
 }
 
