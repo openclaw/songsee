@@ -24,7 +24,6 @@ func Slice(a Audio, startSec, durationSec float64) (Audio, error) {
 	start := int(startSamples)
 	end := len(a.Samples)
 	if durationSec > 0 {
-		// Bound the sample count before conversion or addition can overflow.
 		durationSamples := durationSec * float64(a.SampleRate)
 		if durationSamples < float64(len(a.Samples)-start) {
 			end = start + int(durationSamples)
