@@ -287,12 +287,12 @@ func TestSelfSimilarityEmpty(t *testing.T) {
 }
 
 func TestMelSpectrogramEmptyBandUsesNoiseFloor(t *testing.T) {
-	// With a small FFT window (64) and 40 mel bands at 44100 Hz, the lowest mel
-	// bands collapse onto the same FFT bin (end <= start). They must record the
-	// silence floor powerToDB(0) rather than leaving 0.0 dB (full scale).
 	samples := make([]float64, 512)
 	spec := ComputeSpectrogram(samples, 44100, 64, 32)
 	mel := MelSpectrogram(&spec, 40, 0, 0)
+	if spec.Frames == 0 || mel.Width != spec.Frames || mel.Height != 40 {
+		t.Fatalf("silent mel dimensions = %dx%d, want %dx40 with at least one frame", mel.Width, mel.Height, spec.Frames)
+	}
 	floor := powerToDB(0)
 	for f := 0; f < mel.Width; f++ {
 		for m := 0; m < mel.Height; m++ {
