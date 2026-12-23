@@ -147,8 +147,7 @@ func TestDecodeWAVDataBeforeTruncatedFmt(t *testing.T) {
 
 func TestDecodeWAVExtendedFmt(t *testing.T) {
 	for _, size := range []int{2048, (1 << 20) + 16} {
-		base := makeWAVCustom(1, 16, []byte{0, 0, 0, 0}, 44100)
-		// Keep the format prefix and move the data chunk past the extension.
+		base := makeWAVCustom(1, 16, []byte{0, 0x40, 0, 0xc0}, 44100)
 		data := make([]byte, len(base)+size-16)
 		copy(data, base[:36])
 		copy(data[20+size:], base[36:])
@@ -158,13 +157,15 @@ func TestDecodeWAVExtendedFmt(t *testing.T) {
 		if err != nil || len(pcm.Samples) != 2 {
 			t.Fatalf("fmt size %d: got %d samples, %v", size, len(pcm.Samples), err)
 		}
+		if pcm.Samples[0] != 0.5 || pcm.Samples[1] != -0.5 {
+			t.Fatalf("fmt size %d: got samples %v, want [0.5 -0.5]", size, pcm.Samples)
+		}
 	}
 }
 
 func TestDecodeWAVValidDataAboveOld32MiBCap(t *testing.T) {
-	// 32 MiB + 4 bytes of 16-bit stereo is a valid native WAV that the
-	// old fixed ceilings rejected before --duration could slice it.
 	payload := make([]byte, (32<<20)+4)
+	copy(payload[len(payload)-4:], []byte{0, 0x40, 0, 0x40})
 	buf := &bytes.Buffer{}
 	buf.WriteString("RIFF")
 	writeU32(buf, uint32(4+(8+16)+(8+len(payload))))
@@ -187,6 +188,9 @@ func TestDecodeWAVValidDataAboveOld32MiBCap(t *testing.T) {
 	}
 	if len(pcm.Samples) != len(payload)/4 {
 		t.Fatalf("samples=%d want %d", len(pcm.Samples), len(payload)/4)
+	}
+	if last := pcm.Samples[len(pcm.Samples)-1]; last != 0.5 {
+		t.Fatalf("last sample=%v want 0.5", last)
 	}
 }
 
