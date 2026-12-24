@@ -18,7 +18,6 @@ func HPSS(spec *Spectrogram, timeWidth, freqWidth int) (harm, perc FeatureMap) {
 	freqBuf := make([]float64, 0, 2*freqRadius+1)
 	hMedians := make([]float64, bins)
 	pMedians := make([]float64, bins)
-	// Min/Max propagate NaNs; sorting instead places them before finite values.
 	networkOK := true
 	for _, v := range spec.Values {
 		if math.IsNaN(v) {
@@ -43,7 +42,6 @@ func HPSS(spec *Spectrogram, timeWidth, freqWidth int) (harm, perc FeatureMap) {
 				pVal := src * pPow / den
 				hDB, pDB := powerToDB(hVal), powerToDB(pVal)
 				hTile[offset*bins+b], pTile[offset*bins+b] = hDB, pDB
-				// Preserve the original frame-first order for the extrema, including ties.
 				if hDB < harm.Min {
 					harm.Min = hDB
 				}
@@ -58,7 +56,6 @@ func HPSS(spec *Spectrogram, timeWidth, freqWidth int) (harm, perc FeatureMap) {
 				}
 			}
 		}
-		// FeatureMap is bin-major; flush contiguous frame tiles instead of strided writes.
 		for b := 0; b < bins; b++ {
 			base := b*frames + first
 			for offset := 0; offset < count; offset++ {
