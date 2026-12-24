@@ -177,8 +177,12 @@ func TestMedian(t *testing.T) {
 	if median(nil) != 0 {
 		t.Fatalf("median empty")
 	}
-	if median([]float64{1, 3}) != 2 {
-		t.Fatalf("median even")
+	scratch := [4]float64{9, 1, 3, 7}
+	if got := median(scratch[:]); got != 5 {
+		t.Fatalf("even median = %v, want 5", got)
+	}
+	if want := [4]float64{1, 3, 7, 9}; scratch != want {
+		t.Fatalf("scratch after median = %v, want %v", scratch, want)
 	}
 	if median([]float64{1, 2, 3}) != 2 {
 		t.Fatalf("median odd")
