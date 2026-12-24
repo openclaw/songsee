@@ -98,6 +98,7 @@ func TestRunVersion(t *testing.T) {
 }
 
 func TestRunLoudnessFloatWAV(t *testing.T) {
+	const waveFormatIEEEFloat uint16 = 3
 	for _, tc := range []struct {
 		name   string
 		sample float32
@@ -115,7 +116,7 @@ func TestRunLoudnessFloatWAV(t *testing.T) {
 			writeU32(wav, 36+frames*4)
 			wav.WriteString("WAVEfmt ")
 			writeU32(wav, 16)
-			writeU16(wav, 3) // IEEE float
+			writeU16(wav, waveFormatIEEEFloat)
 			writeU16(wav, 1)
 			writeU32(wav, 44100)
 			writeU32(wav, 44100*4)
