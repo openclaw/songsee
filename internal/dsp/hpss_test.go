@@ -26,21 +26,26 @@ func TestMedian9(t *testing.T) {
 	}
 	permute(0)
 	for mask := 0; mask < 1<<9; mask++ {
-		for i := range v {
-			v[i] = float64(mask >> i & 1)
+		var window [9]float64
+		for i := range window {
+			window[i] = float64(mask >> i & 1)
 		}
-		if got, want := median9(v), medianOriginal(v); got != want {
-			t.Fatalf("median9(%v) = %v, want %v", v, got, want)
+		before := window
+		want := medianOriginal(window[:])
+		if window != before {
+			t.Fatalf("reference median changed %v to %v", before, window)
+		}
+		if got := median9(window[:]); got != want {
+			t.Fatalf("median9(%v) = %v, want %v", window, got, want)
 		}
 	}
 }
 
 func TestHPSSBitExact(t *testing.T) {
 	rng := rand.New(rand.NewPCG(123, 456))
-	// Eight float64 lanes is the maximum supported width (512 bits).
-	const maxLanes = 8
-	for frames := 0; frames <= 3*maxLanes+7; frames++ {
-		for bins := 0; bins <= 3*maxLanes+7; bins++ {
+	const maxFloat64Lanes = 512 / 64
+	for frames := 0; frames <= 3*maxFloat64Lanes+7; frames++ {
+		for bins := 0; bins <= 3*maxFloat64Lanes+7; bins++ {
 			spec := Spectrogram{Frames: frames, Bins: bins, Values: make([]float64, frames*bins)}
 			for i := range spec.Values {
 				spec.Values[i] = rng.Float64()*180 - 120
@@ -135,7 +140,6 @@ func medianOriginal(values []float64) float64 {
 	return tmp[mid]
 }
 
-// hpssOriginal is the origin/main algorithm, including copying and sorting each window.
 func hpssOriginal(spec *Spectrogram, timeWidth, freqWidth int) (harm, perc FeatureMap) {
 	if timeWidth <= 0 {
 		timeWidth = 9
