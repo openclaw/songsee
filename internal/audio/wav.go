@@ -8,8 +8,7 @@ import (
 	"math"
 )
 
-// maxFmtPrefix is enough for WAVEFORMATEXTENSIBLE. Extra fmt bytes are skipped.
-const maxFmtPrefix = 40
+const waveFormatExtensibleSize = 40
 
 func remainingBytes(r io.ReadSeeker) (int64, error) {
 	cur, err := r.Seek(0, io.SeekCurrent)
@@ -87,8 +86,8 @@ func decodeWAV(r io.ReadSeeker) (Audio, error) {
 			}
 			fmtFound = true
 			prefix := chunkSize
-			if prefix > maxFmtPrefix {
-				prefix = maxFmtPrefix
+			if prefix > waveFormatExtensibleSize {
+				prefix = waveFormatExtensibleSize
 			}
 			buf := make([]byte, prefix)
 			if _, err := io.ReadFull(r, buf); err != nil {
@@ -144,9 +143,9 @@ func parseWavFormat(buf []byte, fmtChunk *wavFormat) error {
 	fmtChunk.NumChannels = binary.LittleEndian.Uint16(buf[2:4])
 	fmtChunk.SampleRate = binary.LittleEndian.Uint32(buf[4:8])
 	fmtChunk.BitsPerSample = binary.LittleEndian.Uint16(buf[14:16])
-	if fmtChunk.AudioFormat == 0xFFFE && len(buf) >= 40 {
+	if fmtChunk.AudioFormat == 0xFFFE && len(buf) >= waveFormatExtensibleSize {
 		fmtChunk.Extensible = true
-		copy(fmtChunk.SubFormat[:], buf[24:40])
+		copy(fmtChunk.SubFormat[:], buf[24:waveFormatExtensibleSize])
 	}
 	return nil
 }
