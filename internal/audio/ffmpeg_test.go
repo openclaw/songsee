@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -50,15 +51,26 @@ func TestDecodeWithFFmpegFile(t *testing.T) {
 	if err := os.WriteFile(input, []byte("audio"), 0o644); err != nil {
 		t.Fatalf("WriteFile: %v", err)
 	}
-	pcm, err := DecodeWithFFmpeg(input, nil, 22050, ffmpegPath, 0)
-	if err != nil {
-		t.Fatalf("DecodeWithFFmpeg: %v", err)
-	}
-	if pcm.SampleRate != 22050 {
-		t.Fatalf("sample rate = %d", pcm.SampleRate)
-	}
-	if len(pcm.Samples) == 0 {
-		t.Fatalf("empty samples")
+	for _, path := range []string{input, "recording:take.flac", "link/../linked.flac"} {
+		pcm, err := DecodeWithFFmpeg(path, nil, 22050, ffmpegPath, 0)
+		if err != nil {
+			t.Fatalf("DecodeWithFFmpeg(%q): %v", path, err)
+		}
+		if pcm.SampleRate != 22050 {
+			t.Fatalf("sample rate = %d", pcm.SampleRate)
+		}
+		if len(pcm.Samples) == 0 {
+			t.Fatalf("empty samples")
+		}
+		args, err := os.ReadFile(ffmpegPath + ".args")
+		if err != nil {
+			t.Fatal(err)
+		}
+		argv := strings.Split(string(args), "\x00")
+		i := slices.Index(argv, "-i")
+		if i < 0 || i+1 >= len(argv) || argv[i+1] != "file:"+path {
+			t.Fatalf("ffmpeg input for %q: %q", path, argv)
+		}
 	}
 }
 
@@ -179,7 +191,10 @@ func installFakeFFmpeg(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
 	path := filepath.Join(dir, "ffmpeg")
-	script := "#!/bin/sh\nprintf '\\000\\000\\000\\000\\000\\000\\000\\077'\n"
+	script := `#!/bin/sh
+printf '%s\000' "$@" > "$0.args"
+printf '\000\000\000\000\000\000\000\077'
+`
 	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
 		t.Fatalf("WriteFile: %v", err)
 	}
