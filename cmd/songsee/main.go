@@ -328,7 +328,6 @@ func writeImage(path, format string, img image.Image, stdout io.Writer, source o
 			return err
 		}
 		defer func() { _ = file.Close() }()
-		// Check the open file before truncation so links cannot overwrite the audio.
 		dest, err := file.Stat()
 		if err != nil {
 			return err
