@@ -29,7 +29,6 @@ func HannWindow(n int) []float64 {
 	return w
 }
 
-// frameLayout keeps RMS and FFT windows aligned, including the final partial frame.
 func frameLayout(samples, window, hop int) (size, stride, frames int) {
 	if window <= 0 {
 		window = 2048

@@ -1,6 +1,9 @@
 package dsp
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 func TestComputeSpectrogram(t *testing.T) {
 	samples := make([]float64, 4096)
@@ -19,6 +22,27 @@ func TestComputeSpectrogram(t *testing.T) {
 	}
 	if spec.BinHz <= 0 {
 		t.Fatalf("invalid bin hz")
+	}
+}
+
+func TestSpectrogramAndRMSFinalPartialFrame(t *testing.T) {
+	const window, hop = 8, 4
+	samples := []float64{0, 0, 0, 0, 0, 0, 0.5, 0, 1}
+
+	spec := ComputeSpectrogram(samples, 8000, window, hop)
+	if spec.Frames != 2 || spec.Bins != 5 || len(spec.Values) != 10 {
+		t.Fatalf("spectrogram shape = %d frames, %d bins, %d values", spec.Frames, spec.Bins, len(spec.Values))
+	}
+	rms := RMSFrames(samples, window, hop)
+	if len(rms) != 2 || rms[1] != 0.5 {
+		t.Fatalf("RMS frames = %v, want two frames ending in 0.5", rms)
+	}
+
+	padded := make([]float64, window)
+	copy(padded, samples[hop:])
+	want := ComputeSpectrogram(padded, 8000, window, hop)
+	if !slices.Equal(spec.Values[spec.Bins:], want.Values) {
+		t.Fatalf("final FFT values = %v, want %v", spec.Values[spec.Bins:], want.Values)
 	}
 }
 
