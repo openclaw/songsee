@@ -340,7 +340,6 @@ func melToHz(mel float64) float64 {
 	return 700 * (math.Pow(10, mel/2595) - 1)
 }
 
-// median sorts its caller-owned scratch slice in place.
 func median(values []float64) float64 {
 	if len(values) == 0 {
 		return 0
