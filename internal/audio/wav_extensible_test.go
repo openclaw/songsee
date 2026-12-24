@@ -2,8 +2,10 @@ package audio
 
 import (
 	"bytes"
+	"encoding/binary"
 	"math"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -12,6 +14,15 @@ func TestDecodeWAVExtensiblePCM(t *testing.T) {
 	pcm, err := DecodeBytes(data, Options{})
 	if err != nil || !slices.Equal(pcm.Samples, []float64{0.5, -0.5}) {
 		t.Fatalf("extensible PCM: got %v, %v, want [0.5 -0.5]", pcm.Samples, err)
+	}
+}
+
+func TestDecodeWAVExtensibleShortGUID(t *testing.T) {
+	data := makeExtensibleWAV(1, 16, []byte{0x00, 0x40})
+	binary.LittleEndian.PutUint32(data[16:20], 39)
+	_, err := DecodeBytes(data, Options{})
+	if err == nil || !strings.Contains(err.Error(), "unsupported format") {
+		t.Fatalf("39-byte extensible fmt: got %v, want unsupported format", err)
 	}
 }
 
