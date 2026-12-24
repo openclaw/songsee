@@ -68,7 +68,7 @@ func Spectrogram(spec *dsp.Spectrogram, opts Options) (*image.RGBA, error) {
 	if maxBin >= spec.Bins {
 		maxBin = spec.Bins - 1
 	}
-	if maxBin <= minBin {
+	if maxBin < minBin {
 		minBin = 0
 		maxBin = spec.Bins - 1
 	}

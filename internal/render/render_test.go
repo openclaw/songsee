@@ -221,6 +221,55 @@ func TestRenderSpectrogramRangeReset(t *testing.T) {
 	}
 }
 
+func TestRenderSpectrogramSingleBinSpan(t *testing.T) {
+	const bins = 8
+	values := make([]float64, bins)
+	for i := range values {
+		values[i] = float64(i * 10)
+	}
+	spec := dsp.Spectrogram{
+		Frames: 1,
+		Bins:   bins,
+		Values: values,
+		Min:    0,
+		Max:    float64((bins - 1) * 10),
+		BinHz:  100,
+	}
+	palette := func(v float64) color.RGBA {
+		return color.RGBA{R: uint8(math.Round(v * 255)), A: 255}
+	}
+	img, err := Spectrogram(&spec, Options{
+		Width:   1,
+		Height:  4,
+		MinFreq: 150,
+		MaxFreq: 180,
+		Palette: palette,
+	})
+	if err != nil {
+		t.Fatalf("Spectrogram: %v", err)
+	}
+	want := palette(10.0 / 70.0)
+	for y := 0; y < 4; y++ {
+		if got := img.RGBAAt(0, y); got != want {
+			t.Fatalf("y=%d: got %v, want single bin %v", y, got, want)
+		}
+	}
+
+	wide, err := Spectrogram(&spec, Options{
+		Width:   1,
+		Height:  4,
+		MinFreq: 100,
+		MaxFreq: 350,
+		Palette: palette,
+	})
+	if err != nil {
+		t.Fatalf("wide Spectrogram: %v", err)
+	}
+	if wide.RGBAAt(0, 0) == wide.RGBAAt(0, 3) {
+		t.Fatalf("two-bin span rendered as one color")
+	}
+}
+
 func TestHeatmap(t *testing.T) {
 	m := dsp.NewFeatureMap(2, 2)
 	m.Set(0, 0, -10)
